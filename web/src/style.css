@@ -20,6 +20,7 @@ button {
 }
 button,
 input,
+select,
 textarea {
   font: inherit;
 }
@@ -40,6 +41,7 @@ button:hover {
 a:focus-visible,
 button:focus-visible,
 input:focus,
+select:focus,
 textarea:focus {
   outline: 3px solid #629fff;
 }
@@ -154,6 +156,19 @@ h2 {
   flex-wrap: wrap;
   gap: 8px;
 }
+.queue-filter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  color: #466082;
+}
+.queue-filter select {
+  width: auto;
+  background: white;
+  color: #152f55;
+  padding: 7px 12px;
+}
 .tabs {
   background: #eff4fa;
   border-radius: 8px;
@@ -259,6 +274,7 @@ label {
   gap: 6px;
 }
 input:not([type="checkbox"]),
+select,
 textarea {
   padding: 10px;
   border-radius: 8px;

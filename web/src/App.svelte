@@ -967,7 +967,7 @@
           </div>
         </div>
         {#if account?.name && page !== "mine"}
-          <label>
+          <label class="queue-filter">
             対応状況
             <select bind:value={queue}>
               <option value="">すべての状況</option>
@@ -985,7 +985,7 @@
             </span>
             <div>
               <strong>{q.title}</strong>
-              <p>{q.body}</p>
+              {#if q.title !== q.body}<p>{q.body}</p>{/if}
               <small>
                 {q.department} {q.name}　·　{q.answerCount ?? q.answers.length} 件の回答　{date(
                   q.created,
@@ -997,8 +997,21 @@
         {:else}
           <div class="empty">
             <h2>{query ? "該当する質問はありません" : "表示する質問はありません"}</h2>
-            <p>困っていることを開発者に相談できます。</p>
-            <button onclick={ask}>{query ? "この内容で質問する" : "最初の質問を投稿する"} →</button>
+            {#if queue || filter}
+              <button
+                onclick={() => {
+                  queue = "";
+                  filter = 0;
+                }}
+              >
+                絞り込みを解除
+              </button>
+            {:else}
+              <p>困っていることを開発者に相談できます。</p>
+              <button onclick={ask}>
+                {query ? "この内容で質問する" : "最初の質問を投稿する"} →
+              </button>
+            {/if}
           </div>
         {/each}
       </section>
