@@ -54,14 +54,14 @@ try{
  await dev.getByLabel('ユーザー名').fill('tester')
  await dev.getByLabel('パスワード').fill('local-test-only-0001')
  await button(dev,'管理者を登録')
- await dev.getByText('問い合わせ対応').waitFor()
+ await dev.getByText('問い合わせ対応',{exact:true}).waitFor()
  await button(user,'＋ 質問する')
  await user.getByLabel('名前').fill('サンプル')
  await user.getByLabel('お困りの内容').fill('請求書の再発行ができません')
  await shot(user,'new')
  await button(user,'質問を投稿')
  await user.getByText('回答待ちです。',{exact:false}).waitFor()
- await dev.getByText('請求書の再発行ができません').first().waitFor()
+ await dev.locator('a.item').getByText('請求書の再発行ができません',{exact:true}).waitFor()
 
  const subscription=await user.evaluate(async()=>{
  const reg=await navigator.serviceWorker.register('/sw.js')

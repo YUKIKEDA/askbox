@@ -80,7 +80,7 @@ func (d DB) Automatic(j Job, body string) (bool, error) {
 func displayCheck(label string) investigation.Flow {
 	return investigation.Flow{investigation.Node{Title: "画面の表示を確認", Text: "画面に「" + label + "」が表示されているか確認してください。", Choices: []investigation.Choice{{Label: "表示されている", Next: 1}, {Label: "見つからない・わからない", Next: 2}}},
 		investigation.Node{Title: "表示内容の確認", Text: "「" + label + "」の内容をご確認ください。"},
-		investigation.Node{Title: "表示されない場合", Text: "操作中の画面をそのままにして、開発者に引き継いでください。"}}
+		investigation.Node{Title: "表示されない場合", Text: "操作中の画面をそのままにして、「回答を依頼する」を押してください。"}}
 }
 
 func (s Settings) DisplayLabels(body string) []string {

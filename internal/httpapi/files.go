@@ -178,7 +178,7 @@ func (a *api) download(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if user == "" {
-		user = "一般利用者"
+		user = "ログインなし"
 	}
 	if _, err = a.db.Exec("INSERT INTO audit(question,actor,action,created) VALUES(?,?,?,strftime('%Y-%m-%dT%H:%M:%SZ','now'))", qid, user, "attachment.read"); err != nil {
 		fail(w, err)

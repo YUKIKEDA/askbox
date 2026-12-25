@@ -104,6 +104,7 @@ func (a *api) runJob(parent context.Context, j store.Job, ai investigation.AI) e
 		if !a.db.Progress(j, "関連資料を検索") {
 			return store.ErrConflict
 		}
+		a.broadcast()
 		r.Code = append(r.Code, src.Search(ctx, terms))
 	}
 	failed := false
@@ -167,6 +168,9 @@ func (a *api) runJob(parent context.Context, j store.Job, ai investigation.AI) e
 		if err != nil {
 			failed = true
 			r.Warning = "AIの応答を取得または検証できませんでした。検索結果をご確認ください。"
+			if errors.Is(err, investigation.ErrQuota) {
+				r.Warning = "AIの利用上限に達しました。検索結果を確認して回答するか、利用枠の回復後に再調査してください。"
+			}
 		}
 	}
 	if len(r.Draft.Flow) == 0 {

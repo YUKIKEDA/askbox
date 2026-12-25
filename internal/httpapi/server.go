@@ -305,7 +305,7 @@ func (a *api) questions(w http.ResponseWriter, r *http.Request) {
 }
 func (a *api) investigate(w http.ResponseWriter, r *http.Request) {
 	if a.user(r) == "" {
-		http.Error(w, "開発者のログインが必要です", http.StatusForbidden)
+		http.Error(w, "回答担当者または管理者としてログインしてください", http.StatusForbidden)
 		return
 	}
 	var in struct{ ID int64 }
@@ -414,7 +414,7 @@ func (a *api) change(w http.ResponseWriter, r *http.Request) {
 		err = a.db.Manage(id, cookie(r, "owner"), user, a.admin(user), r.PathValue("action"), change)
 	case "answers":
 		if user == "" {
-			http.Error(w, "開発者のログインが必要です", http.StatusForbidden)
+			http.Error(w, "回答担当者または管理者としてログインしてください", http.StatusForbidden)
 			return
 		}
 		var in struct{ Body string }

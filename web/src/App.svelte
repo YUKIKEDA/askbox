@@ -25,6 +25,10 @@
     answerCount?: number;
     status?: string;
     review?: boolean;
+    jobStatus?: string;
+    stage?: string;
+    hasDraft?: boolean;
+    waitingReply?: boolean;
     clarification?: string;
     guidance?: Guidance;
     jobs?: Job[];
@@ -66,7 +70,7 @@
   let name = $state(""),
     department = $state(""),
     body = $state(""),
-    shared = $state(false),
+    shared = $state(true),
     reply = $state(""),
     login = $state(""),
     password = $state("");
@@ -94,25 +98,87 @@
       investigating = false;
     }
   }
-  let queue = $state("");
-  let filtered = $derived(
-    questions.filter(
-      (q) =>
-        (page !== "mine" || q.mine) &&
-        (page === "mine" ||
-          !account?.name ||
-          !queue ||
-          (queue === "mine"
-            ? q.assignee === account.name
-            : queue === "review"
-              ? q.review
-              : queue === "handoff"
-                ? q.status === "handoff"
-                : questionStatus(q) === "未対応")) &&
-        (filter === 0 || q.solved === (filter === 2)),
-    ),
+  let role = $derived(
+    !account ? "権限を確認中" : account.admin ? "管理者" : account.name ? "回答担当者" : "質問者",
   );
-  let mine = $derived(questions.filter((q) => q.mine));
+  let ability = $derived(
+    !account
+      ? ""
+      : account.admin
+        ? "質問への回答とシステムの管理ができます"
+        : account.name
+          ? "質問に回答し、解決手順を公開できます"
+          : "質問を投稿し、過去の回答を検索できます",
+  );
+  let queue = $state("");
+  let fields = $derived(
+    [
+      account?.policy?.name !== "hidden" && name.trim() && "名前",
+      account?.policy?.dept !== "hidden" && department.trim() && "部署",
+    ].filter(Boolean),
+  );
+  let desk = $derived(!!account?.name && page === "home");
+  const groups = [
+    { key: "action", label: "対応が必要" },
+    { key: "auto", label: "自動調査中" },
+    { key: "waiting", label: "質問者の確認待ち" },
+  ] as const;
+  function work(q: Question) {
+    const status = q.jobStatus ?? q.jobs?.[0]?.status ?? q.status;
+    if (q.solved) return { group: "done", label: "解決済み" };
+    if (q.waitingReply) return { group: "waiting", label: "返信待ち" };
+    if (status === "queued") return { group: "auto", label: "調査の開始待ち" };
+    if (status === "running")
+      return {
+        group: "auto",
+        label: q.stage
+          ? q.stage.endsWith("回答案を作成")
+            ? "AIが回答案を作成中"
+            : q.stage === "追加調査の要否を確認"
+              ? "AIが追加調査の要否を確認中"
+              : q.stage + "中"
+          : "自動調査中",
+      };
+    if (q.status === "handoff" || q.guidance?.handoff)
+      return { group: "action", label: "回答依頼あり" };
+    if (status === "review" || q.review)
+      return { group: "action", label: q.hasDraft ? "回答案を確認" : "調査結果を確認して回答" };
+    if (q.answerCount || q.answers?.length) return { group: "waiting", label: "回答済み" };
+    if (q.status === "guide" || q.guidance) return { group: "waiting", label: "手順を案内済み" };
+    if (status === "failed") return { group: "action", label: "自動調査に失敗・要調査" };
+    return { group: "action", label: "回答が必要" };
+  }
+  let counts = $derived.by(() => {
+    const totals: Record<string, number> = { action: 0, auto: 0, waiting: 0, done: 0 };
+    for (const item of questions) totals[work(item).group]++;
+    return totals;
+  });
+  function priority(q: Question) {
+    if (desk) return ["action", "auto", "waiting", "done"].indexOf(work(q).group);
+    if (account?.name || query) return 0;
+    if (q.mine && !q.solved) return 0;
+    return q.solved ? 1 : 2;
+  }
+  let filtered = $derived(
+    questions
+      .filter(
+        (q) =>
+          (page !== "mine" || q.mine) &&
+          (page === "mine" ||
+            !account?.name ||
+            !queue ||
+            (queue === "mine"
+              ? q.assignee === account.name
+              : queue === "review"
+                ? q.review && !q.solved && !q.waitingReply
+                : queue === "handoff"
+                  ? q.status === "handoff"
+                  : work(q).group === queue)) &&
+          (filter === 0 || q.solved === (filter === 2)),
+      )
+      .sort((a, b) => priority(a) - priority(b)),
+  );
+  let mine = $derived(questions.filter((q) => q.mine).sort((a, b) => priority(a) - priority(b)));
   const questionStatus = (q: Question) =>
     q.solved
       ? "解決済み"
@@ -202,6 +268,7 @@
       error = "添付は5件までです";
       return;
     }
+    sharedFiles = [...sharedFiles, ...Array.from(files, () => false)];
     attachments = [...attachments, ...Array.from(files)];
     error = "";
   }
@@ -317,13 +384,13 @@
       }
       if (path === "accounts") {
         developerName = "";
-        notice = "開発者の設定を更新しました。";
+        notice = "回答担当者のアカウントを更新しました。";
       }
       if (path === "questions") {
         attachments = [];
         sharedFiles = [];
         body = "";
-        shared = false;
+        shared = account?.policy?.public !== "private";
         next = "q/" + result.id;
       }
       if (path.endsWith("/answers")) reply = "";
@@ -342,7 +409,7 @@
     void refresh();
   }
   function ask() {
-    if (query) body = query;
+    if (term.trim()) body = term.trim();
     location.hash = "new";
   }
 </script>
@@ -383,7 +450,55 @@
     </aside>
   {/if}
 {/snippet}
-<header>
+{#snippet statusBadge(item: Question, state = account?.name && page !== "mine" ? work(item) : null)}
+  <span class={["badge", state?.group, { solved: item.solved }]}>
+    {state?.label ?? questionStatus(item)}
+  </span>
+{/snippet}
+<svelte:head>
+  <title>{role} ｜ Askbox</title>
+</svelte:head>
+<header class={{ staff: !!account?.name, manager: account?.admin }}>
+  <div class="identity" role="status">
+    <div class="wrap identity-inner">
+      <div class="role-name">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.9"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          {#if account?.admin}
+            <path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6" />
+          {:else if account?.name}
+            <path
+              d="M3 14v-3a9 9 0 0 1 18 0v6q0 4-6 4h-3M3 11h4v7H5q-2 0-2-2zM21 11h-4v7h2q2 0 2-2z"
+            />
+          {:else}
+            <circle cx="12" cy="7" r="4" />
+            <path d="M4 21v-2a8 7 0 0 1 16 0v2" />
+          {/if}
+        </svg>
+        <strong>{role}</strong>
+      </div>
+      <span class="ability">{ability}</span>
+      {#if account?.name}
+        <span class="login-name" title={account.name}>{account.name}</span>
+        <button class="exit" disabled={busy} onclick={() => send("logout", {}, "home")}>
+          ログアウト
+        </button>
+      {:else if account?.login}
+        <a class="staff-login" href="#admin" aria-current={page === "admin" ? "page" : undefined}>
+          {account.setup ? "初期設定" : "回答・管理ログイン"}
+        </a>
+      {/if}
+    </div>
+  </div>
   <div class="wrap bar">
     <a class="brand" href="#home">
       <svg width="34" height="34" viewBox="0 0 36 36">
@@ -392,15 +507,16 @@
         <circle fill="#8ae6ff" cx="18" cy="22" r="2" />
       </svg>Askbox
     </a>
-    <nav>
-      <a class={{ active: page === "home" }} href="#home">ホーム</a><a
-        class={{ active: page === "mine" }}
-        href="#mine"
-      >
-        自分の質問
-      </a><a class={{ active: page === "admin" }} href="#admin">
-        {account?.setup ? "初期設定" : account?.name ? "開発者設定" : "開発者"}
+    <nav aria-label="メイン">
+      <a class={{ active: page === "home" }} href="#home">
+        {account?.name ? "対応一覧" : "ホーム"}
       </a>
+      <a class={{ active: page === "mine" }} href="#mine">自分の質問</a>
+      {#if account?.name}
+        <a class={{ active: page === "admin" }} href="#admin">
+          {account.admin ? "システム管理" : "調査・通知"}
+        </a>
+      {/if}
     </nav>
     <button class="primary" onclick={ask}>＋ 質問する</button>
   </div>
@@ -443,41 +559,22 @@
   {:else if page === "new"}
     <section class="narrow">
       <h1>質問する</h1>
+      {#if account?.name}<p>質問者として投稿します。下の名前が投稿者名として表示されます。</p>{/if}
       <form
+        onpaste={(e) => {
+          if (e.clipboardData?.files.length) {
+            e.preventDefault();
+            attach(e.clipboardData.files);
+          }
+        }}
         onsubmit={(e) => {
           e.preventDefault();
           submitQuestion();
         }}
       >
-        <div class="fields">
-          {#if account?.policy?.name !== "hidden"}
-            <label>
-              名前{account?.policy?.name === "optional" ? "（任意）" : ""}<input
-                required={account?.policy?.name !== "optional"}
-                maxlength="60"
-                bind:value={name}
-              />
-            </label>
-          {/if}
-          {#if account?.policy?.dept !== "hidden"}
-            <label>
-              部署{account?.policy?.dept === "required" ? "" : "（任意）"}<input
-                required={account?.policy?.dept === "required"}
-                maxlength="60"
-                bind:value={department}
-              />
-            </label>
-          {/if}
-        </div>
         <label>
           お困りの内容<textarea
             required={attachments.length === 0}
-            onpaste={(e) => {
-              if (e.clipboardData?.files.length) {
-                e.preventDefault();
-                attach(e.clipboardData.files);
-              }
-            }}
             ondragover={(e) => e.preventDefault()}
             ondrop={(e) => {
               if (e.dataTransfer?.files.length) {
@@ -485,26 +582,33 @@
                 attach(e.dataTransfer.files);
               }
             }}
-            rows="9"
+            rows="5"
             bind:value={body}
             placeholder="例：請求書の再発行ボタンが押せません"
           ></textarea>
         </label>
         {@render suggestions()}
-        <label>
-          資料を添付
+        <label class="dropzone">
+          <strong>資料を添付</strong>
+          <span>
+            ここにドロップ、画像を貼り付け、または<span class="pick">ファイルを選択</span>
+          </span>
+          <small>画像・Excel・PowerPoint・動画など、最大5件。資料だけでも質問できます。</small>
           <input
             type="file"
             multiple
+            aria-label="資料を添付"
             accept=".png,.jpg,.jpeg,.webp,.csv,.txt,.log,.pdf,.docx,.pptx,.xlsx,.mp4,.mov,.webm"
+            ondragover={(e) => e.preventDefault()}
+            ondrop={(e) => {
+              e.preventDefault();
+              attach(e.dataTransfer?.files);
+            }}
             onchange={(e) => {
               attach(e.currentTarget.files);
               e.currentTarget.value = "";
             }}
           />
-          <small>
-            画像の貼り付けや、本文欄へのドロップもできます。添付は初期設定では本人と開発者だけに表示されます。
-          </small>
         </label>
         {#each attachments as file, i}
           {#if ["image/png", "image/jpeg", "image/webp"].includes(file.type)}
@@ -522,37 +626,76 @@
             </button>
           </div>
         {/each}
-        {#if account?.policy?.public !== "private"}
-          <label class="check">
-            <input type="checkbox" bind:checked={shared} />全利用者に公開する
-          </label>
-        {/if}
-        {#if shared && account?.policy?.shareFiles}
-          {#each attachments as file, i}
-            <label class="check">
-              <input type="checkbox" bind:checked={sharedFiles[i]} />{file.name}
-              を全利用者に公開する
+        <div class="fields">
+          {#if account?.policy?.name !== "hidden"}
+            <label>
+              名前{account?.policy?.name === "optional" ? "（任意）" : "（必須）"}<input
+                required={account?.policy?.name !== "optional"}
+                maxlength="60"
+                bind:value={name}
+              />
             </label>
-          {/each}
-        {/if}
-        <small>
-          {shared
-            ? "名前・部署・質問と回答が全利用者に表示されます。"
-            : "このブラウザと開発者だけが閲覧できます。"}
-        </small>
+          {/if}
+          {#if account?.policy?.dept !== "hidden"}
+            <label>
+              部署{account?.policy?.dept === "required" ? "" : "（任意）"}<input
+                required={account?.policy?.dept === "required"}
+                maxlength="60"
+                bind:value={department}
+              />
+            </label>
+          {/if}
+        </div>
+        <div class="audience">
+          <strong>
+            {shared
+              ? "質問と回答はAskboxを使う全員に公開されます"
+              : "質問者と、この質問に対応できる回答担当者・管理者だけが閲覧できます"}
+          </strong>
+          {#if shared}
+            {#if fields.length}<small>入力した{fields.join("・")}も表示されます。</small>{/if}
+          {/if}
+          {#if account?.policy?.public !== "private"}
+            <details>
+              <summary>公開範囲を変更</summary>
+              <label class="check">
+                <input type="checkbox" bind:checked={shared} />全員に公開する
+              </label>
+            </details>
+          {/if}
+          {#if attachments.length}
+            {#if shared && account?.policy?.shareFiles}
+              <strong>
+                添付資料の公開　{sharedFiles.filter(Boolean).length} / {attachments.length} 件
+              </strong>
+              <small>
+                チェックのない資料は質問者と、この質問に対応できる回答担当者・管理者だけが閲覧できます。
+              </small>
+              {#each attachments as file, i}
+                <label class="check">
+                  <input type="checkbox" bind:checked={sharedFiles[i]} />{file.name} を公開する
+                </label>
+              {/each}
+            {:else}
+              <small>
+                添付資料は質問者と、この質問に対応できる回答担当者・管理者だけが閲覧できます。
+              </small>
+            {/if}
+          {/if}
+        </div>
         <button class="primary" disabled={busy}>質問を投稿</button>
       </form>
     </section>
   {:else if page === "admin"}
     <section class="narrow login">
       {#if account?.name}
-        <h1>開発者設定</h1>
+        <h1>{account.admin ? "システム管理" : "調査・通知"}</h1>
         <Sources {api} admin={account.admin} />
         {#if account.admin}
           <Operations {api} />
           {#if account.policy}<Settings policy={account.policy} {api} {refresh} />{/if}
           <details class="panel">
-            <summary>開発者アカウント（{accounts.length}）</summary>
+            <summary>回答担当者アカウント（{accounts.length}）</summary>
             {#each accounts as member}
               <div class="actions">
                 {member}
@@ -583,23 +726,58 @@
                 />
               </label>
               <button class="primary" disabled={busy}>
-                {accounts.includes(developerName.trim()) ? "パスワードを変更" : "開発者を追加"}
+                {accounts.includes(developerName.trim()) ? "パスワードを変更" : "回答担当者を追加"}
               </button>
             </form>
           </details>
         {/if}
-        <p>{account.name} でログイン中</p>
         <div class="panel">
           <h2>通知ファイル</h2>
-          <p>{account.output ? "出力待ち " + account.pending + " 件" : "出力先が未設定です"}</p>
+          {#if account.policy?.restricted}
+            <p>質問の閲覧を担当分に限定しているため、共有フォルダへの通知は停止中です。</p>
+          {:else if account.output}
+            <p>出力待ち {account.pending} 件</p>
+          {:else}
+            <p>通知ファイルの出力先は未設定です。アプリ内のお知らせは届きます。</p>
+          {/if}
+          {#if account.admin}
+            <details class="notify-help">
+              <summary>出力先の設定方法</summary>
+              <ol>
+                <li>
+                  Askboxを動かすPCに、実行アカウントが書き込める通知専用フォルダを作成します。
+                </li>
+                <li>
+                  起動時に使う設定ファイル（YAML）に次の行を追加し、保存先を指定します。
+                  <pre>notifications: 'C:/Askbox/notifications'</pre>
+                </li>
+                <li>
+                  設定ファイルを指定してAskboxを再起動します。
+                  <pre>askbox.exe -config config.yaml</pre>
+                </li>
+              </ol>
+              <p>
+                環境変数
+                <code>ASKBOX_NOTIFICATIONS</code> が設定されている場合は、その値が優先されます。
+              </p>
+              <p>通知はJSONファイルとして保存されます。Teamsなどへの配信には別途連携が必要です。</p>
+            </details>
+          {:else if !account.output && !account.policy?.restricted}
+            <p>通知ファイルが必要な場合は、管理者に出力先の設定を依頼してください。</p>
+          {/if}
         </div>
         <div class="actions">
-          <a href="#home">対応一覧へ</a><button onclick={() => send("logout", {}, "home")}>
-            ログアウト
-          </button>
+          <a href="#home">対応一覧へ</a>
         </div>
       {:else if account?.login}
-        <h1>{account.setup ? "最初の管理者を登録" : "開発者ログイン"}</h1>
+        <h1>{account.setup ? "最初の管理者を登録" : "回答担当者・管理者のログイン"}</h1>
+        <div class="role-guide">
+          <p><strong>質問者</strong>質問の投稿や検索にログインは不要です。</p>
+          <p><strong>回答担当者</strong>質問に回答し、解決手順を公開できます。</p>
+          <p>
+            <strong>管理者</strong>回答担当者と同じ操作に加え、アカウントや公開範囲を管理できます。
+          </p>
+        </div>
         <form
           onsubmit={(e) => {
             e.preventDefault();
@@ -629,14 +807,12 @@
       <a href="#home">← 質問一覧</a>
       {#if q}
         <div class="actions">
-          <span class={["badge", { solved: q.solved }]}>
-            {account?.name && q.review && !q.solved ? "承認待ち" : questionStatus(q)}
-          </span><small>#{q.id}　{q.public ? "公開" : "非公開"}</small>
+          {@render statusBadge(q)}<small>#{q.id}　{q.public ? "公開" : "非公開"}</small>
         </div>
         <h1>{q.title}</h1>
         {#if account?.admin && accounts.length}
           <label>
-            対応する開発者<select
+            この質問の担当者<select
               value={q.assignee ?? ""}
               onchange={(e) => q && send("assign", { id: q.id, user: e.currentTarget.value })}
             >
@@ -658,7 +834,7 @@
               </button>
             {:else}
               <button onclick={() => send("access", { action: "issue", id: q.id })}>
-                移管コードを発行
+                受け取りコードを発行
               </button>
             {/if}
           </details>
@@ -684,7 +860,7 @@
         {/if}
         {#if q.clarification && !q.solved}
           <article class="panel">
-            <h2>開発者からの確認依頼</h2>
+            <h2>追加で教えてほしいこと</h2>
             <p class="pre">{q.clarification}</p>
           </article>
         {/if}
@@ -699,7 +875,7 @@
         {/if}
         {#each q.answers as answer}
           <article class="panel">
-            <h2>{answer.accepted ? "✓ ベストアンサー" : "開発者からの回答"}</h2>
+            <h2>{answer.accepted ? "✓ 解決に役立った回答" : "回答"}</h2>
             <small>{answer.name}　{date(answer.created)}</small>
             <div class="markdown">
               {@html DOMPurify.sanitize(marked.parse(answer.body, { async: false, breaks: true }), {
@@ -717,7 +893,7 @@
                   send("questions/" + q.id + "/accept", { answer: answer.accepted ? 0 : answer.id })
                 }
               >
-                {answer.accepted ? "採択を解除" : "ベストアンサーにする"}
+                {answer.accepted ? "回答の選択を取り消す" : "この回答で解決"}
               </button>
             {/if}
           </article>
@@ -794,8 +970,8 @@
         {#if account?.name && !q.solved}
           <article class="panel">
             <div class="actions">
-              <h2>開発者用の調査</h2>
-              {@render edit(q.id, "clarify", "手がかりが足りない場合の確認依頼")}
+              <h2>質問の調査</h2>
+              {@render edit(q.id, "clarify", "質問者に確認する")}
               <button disabled={investigating} onclick={() => q && investigate(q.id)}>
                 {investigating ? "検索中…" : "ローカルのコードを検索"}
               </button>
@@ -820,6 +996,7 @@
               void send("questions/" + q.id + "/answers", { body: reply });
             }}
           >
+            <p class="reply-as">{account.name} として回答します</p>
             <label>回答内容<textarea required rows="5" bind:value={reply}></textarea></label>
             <button class="primary" disabled={busy}>回答を投稿</button>
           </form>
@@ -829,46 +1006,17 @@
       {/if}
     </section>
   {:else}
-    {#if account?.setup}<a href="#admin" class="notice">初期設定　最初の管理者を登録する →</a>{/if}
-    {#if page === "mine" && account?.login}
-      <details class="panel">
-        <summary>別の端末から質問を受け取る</summary>
-        <form
-          onsubmit={(e) => {
-            e.preventDefault();
-            void send("access", { action: "redeem", token: inputCode.trim() });
-          }}
-        >
-          <label>
-            移管コード<input required autocomplete="off" bind:value={inputCode} />
-          </label><button disabled={busy}>質問を受け取る</button>
-        </form>
-      </details>
-    {/if}
-    {#if page === "mine" && account?.push}
-      <details class="panel">
-        <summary>タブを閉じた後も回答を受け取る</summary>
-        <p>このブラウザの通知サービスに登録します。通知に質問内容は含みません。</p>
-        <div class="actions">
-          <button onclick={() => togglePush(true)}>通知を有効にする</button><button
-            onclick={() => togglePush(false)}
-          >
-            解除する
-          </button>
-        </div>
-      </details>
-    {/if}
     {#if account?.inbox && Object.keys(account.inbox).length}
-      <aside class="panel">
-        <h2>未読のお知らせ（{Object.keys(account.inbox).length}件）</h2>
+      <details class="panel inbox" open={!desk}>
+        <summary>未読のお知らせ（{Object.keys(account.inbox).length}件）</summary>
         {#each Object.keys(account.inbox).reverse() as id}
           <a class="side" href={"#q/" + id}>
             #{id}　{questions.find((item) => item.id === Number(id))?.title ?? "質問を確認する"}
           </a>
         {/each}
-      </aside>
+      </details>
     {/if}
-    <div class="hero">
+    <div class={["hero", { desk }]}>
       <svg class="art" viewBox="0 0 330 185" fill="none" aria-hidden="true">
         <ellipse cx="167" cy="160" rx="129" ry="9" fill="#cadaf8" />
         <path d="M53 59Q51 48 63 48H115L132 63H239Q248 63 248 73L241 151H66Z" fill="#275ac6" />
@@ -932,7 +1080,13 @@
         <circle cx="290" cy="97" r="5" fill="#4bb9ae" />
         <circle cx="66" cy="24" r="4" fill="#4bb9ae" />
       </svg>
-      <h1>{account?.name ? "問い合わせ対応" : "どのようなことでお困りですか？"}</h1>
+      <h1>
+        {page === "mine"
+          ? "自分の質問"
+          : account?.name
+            ? "問い合わせ対応"
+            : "どのようなことでお困りですか？"}
+      </h1>
       <form class="search" onsubmit={search}>
         <svg
           aria-hidden="true"
@@ -953,38 +1107,73 @@
           bind:value={term}
         /><button class="primary">検索</button>
       </form>
+      {#if !account?.name && (query || term.trim())}
+        <div class="ask-next">
+          <span>{query ? "解決しませんでしたか？" : "そのまま相談する場合は"}</span>
+          <button class="primary" onclick={ask}>この内容で質問する →</button>
+        </div>
+      {/if}
     </div>
+    {#if desk}
+      <div class="work-groups" aria-label="対応状況で絞り込む" role="group">
+        {#each groups as group}
+          <button
+            class={group.key}
+            aria-pressed={queue === group.key}
+            onclick={() => {
+              queue = queue === group.key ? "" : group.key;
+              filter = 0;
+            }}
+          >
+            {group.label}<strong>{counts[group.key]} 件</strong>
+          </button>
+        {/each}
+      </div>
+    {/if}
     <div class="grid">
       <section>
         <div class="actions">
           <h2>
-            {query ? "「" + query + "」の検索結果" : page === "mine" ? "自分の質問" : "最近の質問"}
+            {query
+              ? "「" + query + "」の検索結果"
+              : page === "mine"
+                ? "投稿履歴"
+                : account?.name
+                  ? "質問一覧"
+                  : "質問と回答"}
           </h2>
           <div class="tabs">
             {#each ["すべて", "未解決", "解決済み"] as label, i}
-              <button class={{ active: filter === i }} onclick={() => (filter = i)}>{label}</button>
+              <button
+                class={{ active: filter === i }}
+                onclick={() => {
+                  filter = i;
+                  if (i === 2 && queue !== "mine") queue = "";
+                }}
+              >
+                {label}
+              </button>
             {/each}
           </div>
         </div>
         {#if account?.name && page !== "mine"}
           <label class="queue-filter">
             対応状況
-            <select bind:value={queue}>
+            <select bind:value={queue} onchange={() => (filter = 0)}>
               <option value="">すべての状況</option>
-              <option value="open">未対応</option>
+              {#each groups as group}<option value={group.key}>{group.label}</option>{/each}
               <option value="mine">自分の担当</option>
-              <option value="review">承認待ち</option>
-              <option value="handoff">引き継ぎ</option>
+              <option value="review">調査結果の確認待ち</option>
+              <option value="handoff">回答依頼あり</option>
             </select>
           </label>
         {/if}
         {#each filtered as q}
           <a href={"#q/" + q.id} class="item">
-            <span class={["badge", { solved: q.solved }]}>
-              {account?.name && q.review && !q.solved ? "承認待ち" : questionStatus(q)}
-            </span>
+            {@render statusBadge(q)}
             <div>
               <strong>{q.title}</strong>
+              {#if desk && q.assignee}<small>　担当　{q.assignee}</small>{/if}
               {#if q.title !== q.body}<p>{q.body}</p>{/if}
               <small>
                 {q.department} {q.name}　·　{q.answerCount ?? q.answers.length} 件の回答　{date(
@@ -1007,10 +1196,11 @@
                 絞り込みを解除
               </button>
             {:else}
-              <p>困っていることを開発者に相談できます。</p>
-              <button onclick={ask}>
-                {query ? "この内容で質問する" : "最初の質問を投稿する"} →
-              </button>
+              {#if query}
+                <p>キーワードを変えて検索するか、入力した内容で質問できます。</p>
+              {:else}
+                <button class="primary" onclick={ask}>最初の質問を投稿する →</button>
+              {/if}
             {/if}
           </div>
         {/each}
@@ -1025,22 +1215,52 @@
         {:else}
           <p>該当するガイドはありません。</p>
         {/each}
-        <div class="actions">
-          <h2>自分の質問</h2>
-          <a href="#mine">すべて見る</a>
-        </div>
-        {#each mine.slice(0, 3) as q}
-          <a href={"#q/" + q.id} class="side">
-            <small>{questionStatus(q)}　{date(q.created)}</small>{q.title}
-          </a>
-        {:else}
-          <p>
-            {query
-              ? "検索条件に合う投稿はありません。"
-              : "投稿した質問と回答をここで確認できます。"}
-          </p>
-        {/each}
+        {#if page !== "mine" && !account?.name}
+          <div class="actions">
+            <h2>自分の質問</h2>
+            <a href="#mine">すべて見る</a>
+          </div>
+          {#each mine.slice(0, 3) as q}
+            <a href={"#q/" + q.id} class="side">
+              <small>{questionStatus(q)}　{date(q.created)}</small>{q.title}
+            </a>
+          {:else}
+            <p>
+              {query
+                ? "検索条件に合う投稿はありません。"
+                : "投稿した質問と回答をここで確認できます。"}
+            </p>
+          {/each}
+        {/if}
       </aside>
     </div>
+    {#if page === "mine" && account?.login}
+      <details class="panel">
+        <summary>別の端末から質問を受け取る</summary>
+        <form
+          onsubmit={(e) => {
+            e.preventDefault();
+            void send("access", { action: "redeem", token: inputCode.trim() });
+          }}
+        >
+          <label>
+            受け取りコード<input required autocomplete="off" bind:value={inputCode} />
+          </label><button disabled={busy}>質問を受け取る</button>
+        </form>
+      </details>
+    {/if}
+    {#if page === "mine" && account?.push}
+      <details class="panel">
+        <summary>タブを閉じた後も回答を受け取る</summary>
+        <p>このブラウザの通知サービスに登録します。通知に質問内容は含みません。</p>
+        <div class="actions">
+          <button onclick={() => togglePush(true)}>通知を有効にする</button><button
+            onclick={() => togglePush(false)}
+          >
+            解除する
+          </button>
+        </div>
+      </details>
+    {/if}
   {/if}
 </main>

@@ -75,3 +75,44 @@ func TestLoad(t *testing.T) {
 	group.Wait()
 	t.Logf("600 questions, 150 concurrent overview reads: %v", time.Since(start))
 }
+
+func TestOverviewAssignedProgress(t *testing.T) {
+	d, e := Open(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer func() { _ = d.Close() }()
+	id, e := d.Create(Question{Body: "test", Public: true}, "owner")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = d.SetDeveloper("admin", "dev", []byte("test"), false); e != nil {
+		t.Fatal(e)
+	}
+	if e = d.Assign(id, "admin", "dev"); e != nil {
+		t.Fatal(e)
+	}
+	job, e := d.Claim()
+	if e != nil || !d.Progress(job, "回答案を作成") {
+		t.Fatal(e)
+	}
+	read := func(dev bool) Question {
+		list, err := d.ReadQuestions("owner", dev, "", 0, true, "")
+		if err != nil || len(list) != 1 {
+			t.Fatal(err, list)
+		}
+		return list[0]
+	}
+	if q := read(true); q.Assignee != "dev" || q.JobStatus != "running" || q.Stage != "回答案を作成" {
+		t.Fatal(q)
+	}
+	if q := read(false); q.JobStatus != "" || q.Stage != "" {
+		t.Fatal(q)
+	}
+	if e = d.Finish(job, map[string]any{"draft": map[string]any{"flow": []string{"test"}}}, false); e != nil {
+		t.Fatal(e)
+	}
+	if !read(true).HasDraft || read(false).HasDraft {
+		t.Fatal("draft visibility")
+	}
+}

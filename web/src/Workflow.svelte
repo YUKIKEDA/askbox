@@ -76,7 +76,7 @@
         </div>
       {/each}
       {#if guidance.handoff}
-        <p>これまでの確認内容を開発者に引き継ぎました。</p>
+        <p>確認した内容を回答担当者に送りました。</p>
       {:else}
         <h3>{guidance.path.length + 1}. {progress.node.title}</h3>
         <p class="pre">{progress.node.text}</p>
@@ -95,7 +95,7 @@
               解決しました
             </button>
             <button disabled={busy} onclick={() => choose(guidance!.path, true)}>
-              開発者に引き継ぐ
+              回答を依頼する
             </button>
           </div>
         {/if}

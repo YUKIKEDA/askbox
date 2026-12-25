@@ -113,7 +113,7 @@
     <button
       disabled={busy}
       onclick={() => {
-        if (confirm("内容に誤りがあることを開発者に知らせますか？"))
+        if (confirm("内容に誤りがあることを回答担当者に知らせますか？"))
           void send("flag", { id: guide?.id });
       }}
     >
@@ -258,7 +258,7 @@
         <input
           type="checkbox"
           required
-        />全利用者に公開できる内容で、個人情報や内部情報が含まれないことを確認しました
+        />全員に公開できる内容で、個人情報や内部情報が含まれないことを確認しました
       </label>
       <div class="actions">
         <button disabled={busy} class="primary">承認して公開</button><button

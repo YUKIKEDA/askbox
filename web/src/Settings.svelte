@@ -102,7 +102,7 @@
     {/each}
     <label>
       新しい質問の公開範囲<select bind:value={draft.public}>
-        <option value="choice">質問者が選択（初期値は非公開）</option>
+        <option value="choice">質問者が選択（初期値は全員に公開）</option>
         <option value="private">非公開のみ</option>
       </select>
     </label>
@@ -111,25 +111,25 @@
         <input
           type="checkbox"
           bind:checked={draft.shareFiles}
-        />公開質問で添付を個別に公開できるようにする（無効にすると過去の添付公開も解除）
+        />公開する添付資料を投稿者が選べるようにする（無効にすると過去の添付公開も解除）
       </label>
     {/if}
     <label class="check">
       <input
         type="checkbox"
         bind:checked={draft.restricted}
-      />開発者の閲覧と対応を管理者が割り当てた質問に限定する
+      />回答担当者が閲覧・回答できる質問を担当分に限る
     </label>
     {#if draft.restricted}
       <label>
         担当者と同じ質問を閲覧・対応できるグループ<textarea
           bind:value={draft.groups}
-          placeholder="販売管理|開発者A|開発者B"
+          placeholder="販売管理|回答担当者A|回答担当者B"
         ></textarea>
       </label>
       <p>
-        1行1グループ。登録済みの開発者名を |
-        で区切ります。未割り当ての質問は管理者のみ確認できます。
+        1行1グループ。登録済みの回答担当者名を |
+        で区切ります。担当者が決まるまでは管理者が対応します。
       </p>
     {/if}
     <label>

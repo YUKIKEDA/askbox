@@ -90,4 +90,14 @@ func TestJobsAndApproval(t *testing.T) {
 	if err != nil || !list[0].Guidance.Handoff || len(list[0].Guidance.Path) != 1 {
 		t.Fatal(list, err)
 	}
+	if err = d.Answer(id, "dev", "回答"); err != nil {
+		t.Fatal(err)
+	}
+	list, err = d.List("", true, "", id)
+	if err != nil || list[0].Guidance.Handoff || len(list[0].Guidance.Path) != 1 {
+		t.Fatal(list, err)
+	}
+	if err = d.Apply(id, "", "owner", "handoff", step); err != nil {
+		t.Fatal(err)
+	}
 }
