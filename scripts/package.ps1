@@ -12,6 +12,7 @@ try {
  Copy-Item -LiteralPath 'scripts/ocr.cjs','scripts/media.ps1','scripts/media' -Destination (Join-Path $stage 'scripts') -Recurse
  Copy-Item manual/docs/* -Destination (Join-Path $stage 'manual/docs')
  Copy-Item design/examples/*.json -Destination (Join-Path $stage 'design/examples')
+ Copy-Item -LiteralPath 'design/eval-results.csv' -Destination (Join-Path $stage 'design')
  Copy-Item design/*.md -Destination (Join-Path $stage 'design')
  Copy-Item -LiteralPath 'design/decisions' -Destination (Join-Path $stage 'design') -Recurse
  Copy-Item -LiteralPath 'GLOSSARY.md' -Destination $stage

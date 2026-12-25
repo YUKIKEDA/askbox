@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/YUKIKEDA/askbox/internal/investigation"
 	"github.com/YUKIKEDA/askbox/internal/store"
 	"os"
 	"os/exec"
@@ -17,7 +18,7 @@ func doctor() {
 		}
 	}
 	for _, tool := range []string{"git", "gh", "claude", "python", "node", "pdftoppm", "pdftotext"} {
-		_, err := exec.LookPath(tool)
+		_, err := exec.LookPath(investigation.ToolPath(tool))
 		status := "found"
 		if err != nil {
 			status = "missing"

@@ -23,6 +23,8 @@ sources の optional を true にしたリポジトリは「開発者設定」�
 
 GitHub読取は ASKBOX_GITHUB_TOKEN、作成は allow_issue と ASKBOX_ISSUE_TOKEN が必要です。AIの互換APIには ASKBOX_AI_KEY を使います。Copilotは COPILOT_CLI_PATH を設定します。
 
+Claude Code は PATH 上の claude または CLAUDE_CLI_PATH に指定した実行ファイルを使います。既定の ai.claude_login は false で、--bare で起動します。既存ログインを利用する場合のみ provider を claude、claude_login を true にし、実行アカウントでログインしてください。サービスとデスクトップではアカウントが異なる場合があります。ANTHROPIC_*、CLAUDE_CODE_USE_*、CLAUDE_CODE_OAUTH_TOKEN に値があると既存ログインモードは停止します。フック、ツール、外部MCP設定、セッション保存を無効にします。ログインしていても契約の利用上限で失敗する場合があります。送信許可と人による承認の設定は独立しています。
+
 `-push-keys` で発行した ASKBOX_PUSH_PUBLIC と ASKBOX_PUSH_PRIVATE をホストで保護してください。HTTPS環境で利用者が「自分の質問」から購読します。一般利用者のメールアドレスは収集しません。ASKBOX_WEBHOOK を設定すると開発者向けイベントを指定先へHTTPSで送ります。
 
 ## 追加調査と承認

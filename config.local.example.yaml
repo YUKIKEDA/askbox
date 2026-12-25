@@ -27,6 +27,7 @@ workers: 2
 # scanner: "C:/path/to/approved-scanner.exe"
 ai:
   provider: "off"
+  claude_login: false  # Claude Code の既存ログインを使う場合のみ true
   allow_question: false
   allow_code: false
   allow_extracts: false

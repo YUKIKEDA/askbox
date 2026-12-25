@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"github.com/YUKIKEDA/askbox/internal/investigation"
 	"github.com/YUKIKEDA/askbox/internal/store"
 	"net/http"
 	"os/exec"
@@ -42,7 +43,7 @@ func (a *api) operations(w http.ResponseWriter, r *http.Request) {
 	}
 	var missing []string
 	for _, name := range []string{"git", "copilot", "claude", "pdftotext", "python", "node"} {
-		if _, err := exec.LookPath(name); err != nil {
+		if _, err := exec.LookPath(investigation.ToolPath(name)); err != nil {
 			missing = append(missing, name)
 		}
 	}
