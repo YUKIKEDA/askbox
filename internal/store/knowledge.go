@@ -101,6 +101,11 @@ func (d DB) SaveSettings(s Settings, actor string) error {
 		if _, err := tx.Exec("INSERT OR REPLACE INTO settings VALUES('policy',?)", string(raw)); err != nil {
 			return err
 		}
+		if s.Restricted {
+			if _, err := tx.Exec(suppressShared); err != nil {
+				return err
+			}
+		}
 		return audit(tx, 0, actor, "policy")
 	})
 }

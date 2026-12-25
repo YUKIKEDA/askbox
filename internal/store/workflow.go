@@ -168,6 +168,11 @@ func (d DB) Jobs(id int64, dev bool) ([]Job, error) {
 	return jobs, rows.Err()
 }
 
+func cancelInvestigations(tx *sql.Tx, id int64) error {
+	_, err := tx.Exec("UPDATE jobs SET status='cancelled' WHERE question=? AND status IN ('queued','running','review')", id)
+	return err
+}
+
 type Action struct {
 	Detailed bool               `json:"detailed,omitempty"`
 	Flow     investigation.Flow `json:"flow"`
@@ -291,6 +296,9 @@ func (d DB) Apply(id int64, actor, owner, action string, in Action) error {
 				return ErrConflict
 			}
 			_, err = tx.Exec("UPDATE questions SET solved=1 WHERE id=?", id)
+			if err == nil {
+				err = cancelInvestigations(tx, id)
+			}
 			if err == nil && !solved {
 				err = event(tx, id, "question.resolved")
 			}

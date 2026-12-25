@@ -24,6 +24,7 @@
   type Question = {
     answerCount?: number;
     status?: string;
+    review?: boolean;
     clarification?: string;
     guidance?: Guidance;
     jobs?: Job[];
@@ -93,9 +94,22 @@
       investigating = false;
     }
   }
+  let queue = $state("");
   let filtered = $derived(
     questions.filter(
-      (q) => (page !== "mine" || q.mine) && (filter === 0 || q.solved === (filter === 2)),
+      (q) =>
+        (page !== "mine" || q.mine) &&
+        (page === "mine" ||
+          !account?.name ||
+          !queue ||
+          (queue === "mine"
+            ? q.assignee === account.name
+            : queue === "review"
+              ? q.review
+              : queue === "handoff"
+                ? q.status === "handoff"
+                : questionStatus(q) === "未対応")) &&
+        (filter === 0 || q.solved === (filter === 2)),
     ),
   );
   let mine = $derived(questions.filter((q) => q.mine));
@@ -265,6 +279,7 @@
     query = "";
     term = "";
     filter = 0;
+    queue = "";
     reply = "";
     password = "";
     notice = "";
@@ -614,9 +629,9 @@
       <a href="#home">← 質問一覧</a>
       {#if q}
         <div class="actions">
-          <span class={["badge", { solved: q.solved }]}>{questionStatus(q)}</span><small>
-            #{q.id}　{q.public ? "公開" : "非公開"}
-          </small>
+          <span class={["badge", { solved: q.solved }]}>
+            {account?.name && q.review && !q.solved ? "承認待ち" : questionStatus(q)}
+          </span><small>#{q.id}　{q.public ? "公開" : "非公開"}</small>
         </div>
         <h1>{q.title}</h1>
         {#if account?.admin && accounts.length}
@@ -951,9 +966,23 @@
             {/each}
           </div>
         </div>
+        {#if account?.name && page !== "mine"}
+          <label>
+            対応状況
+            <select bind:value={queue}>
+              <option value="">すべての状況</option>
+              <option value="open">未対応</option>
+              <option value="mine">自分の担当</option>
+              <option value="review">承認待ち</option>
+              <option value="handoff">引き継ぎ</option>
+            </select>
+          </label>
+        {/if}
         {#each filtered as q}
           <a href={"#q/" + q.id} class="item">
-            <span class={["badge", { solved: q.solved }]}>{questionStatus(q)}</span>
+            <span class={["badge", { solved: q.solved }]}>
+              {account?.name && q.review && !q.solved ? "承認待ち" : questionStatus(q)}
+            </span>
             <div>
               <strong>{q.title}</strong>
               <p>{q.body}</p>

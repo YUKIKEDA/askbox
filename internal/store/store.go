@@ -24,6 +24,7 @@ type File struct {
 }
 type Question struct {
 	AnswerCount   int       `json:"answerCount"`
+	Review        bool      `json:"review,omitempty"`
 	Status        string    `json:"status,omitempty"`
 	Clarification string    `json:"clarification,omitempty"`
 	Jobs          []Job     `json:"jobs,omitempty"`
@@ -144,7 +145,7 @@ func (d DB) List(owner string, dev bool, term string, id int64) ([]Question, err
 }
 func (d DB) ReadQuestions(owner string, dev bool, term string, id int64, overview bool, assigned string) ([]Question, error) {
 	cond := ""
-	args := []any{overview, dev, dev, dev, Hash(owner), dev, id, id}
+	args := []any{overview, dev, dev, dev, dev, dev, Hash(owner), dev, id, id}
 	if assigned != "" {
 		cond = " AND q.id IN (SELECT question FROM scoped WHERE developer=?)"
 		args = append(args, assigned)
@@ -169,7 +170,8 @@ func (d DB) ReadQuestions(owner string, dev bool, term string, id int64, overvie
  WHEN EXISTS(SELECT 1 FROM guidance WHERE question=q.id) THEN 'guide'
  WHEN ? AND EXISTS(SELECT 1 FROM assignments WHERE question=q.id) THEN 'assigned'
  WHEN ? THEN coalesce((SELECT status FROM jobs WHERE question=q.id ORDER BY id DESC LIMIT 1),'') ELSE '' END
- ELSE '' END FROM questions q LEFT JOIN grants g ON g.question=q.id AND g.owner=? WHERE (? OR public OR g.owner IS NOT NULL) AND (?=0 OR q.id=?)`+cond+" ORDER BY q.id DESC", args...)
+ ELSE '' END,CASE WHEN ? THEN coalesce((SELECT developer FROM assignments WHERE question=q.id),'') ELSE '' END,
+ ? AND coalesce((SELECT status='review' FROM jobs WHERE question=q.id ORDER BY id DESC LIMIT 1),0) FROM questions q LEFT JOIN grants g ON g.question=q.id AND g.owner=? WHERE (? OR public OR g.owner IS NOT NULL) AND (?=0 OR q.id=?)`+cond+" ORDER BY q.id DESC", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +179,7 @@ func (d DB) ReadQuestions(owner string, dev bool, term string, id int64, overvie
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var q Question
-		if err = rows.Scan(&q.ID, &q.Title, &q.Body, &q.Name, &q.Department, &q.Created, &q.Public, &q.Solved, &q.Mine, &q.AnswerCount, &q.Status); err != nil {
+		if err = rows.Scan(&q.ID, &q.Title, &q.Body, &q.Name, &q.Department, &q.Created, &q.Public, &q.Solved, &q.Mine, &q.AnswerCount, &q.Status, &q.Assignee, &q.Review); err != nil {
 			return nil, err
 		}
 		q.Answers = []Answer{}
@@ -277,7 +279,7 @@ func (d DB) Resolve(id int64, owner string, dev, solved bool) error {
 		kind := "question.reopened"
 		if solved {
 			kind = "question.resolved"
-			if _, err = tx.Exec("UPDATE jobs SET status='cancelled' WHERE question=? AND status IN ('queued','running','review')", id); err != nil {
+			if err = cancelInvestigations(tx, id); err != nil {
 				return err
 			}
 		} else {

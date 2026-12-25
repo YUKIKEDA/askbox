@@ -84,15 +84,15 @@ func (a *api) runJob(parent context.Context, j store.Job, ai investigation.AI) e
 		}
 	}
 	var err error
-	r.Related, err = a.db.Related(expanded, j.Question)
-	if err != nil {
-		return err
-	}
 	if !a.db.Progress(j, "添付資料を確認") {
 		return store.ErrConflict
 	}
 	a.broadcast()
 	r.Extracts, err = a.db.Extract(ctx, j.Question)
+	if err != nil {
+		return err
+	}
+	r.Related, err = a.db.Related(expanded+" "+r.Extracts, j.Question)
 	if err != nil {
 		return err
 	}

@@ -167,7 +167,7 @@ func RestoreWithHistory(source, target, latest string) error {
 				return err
 			}
 		}
-		_, err = db.Exec(`DELETE FROM sessions;DELETE FROM transfers;DELETE FROM subscriptions;DELETE FROM deliveries;UPDATE events SET exported=1;UPDATE jobs SET status='cancelled',stage='復元後に再調査が必要です' WHERE status IN ('running','queued');`)
+		_, err = db.Exec(`DELETE FROM sessions;DELETE FROM transfers;DELETE FROM subscriptions;DELETE FROM deliveries;UPDATE events SET exported=2 WHERE exported=0;DELETE FROM output_failures;UPDATE jobs SET status='cancelled',stage='復元後に再調査が必要です' WHERE status IN ('running','queued');`)
 		return err
 	})
 }
