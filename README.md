@@ -56,7 +56,7 @@ Goの競合検査にはCGOと対応Cコンパイラが必要です。Linuxでは
 - [質問から解決まで](manual/docs/intro.md)・[承認とバックアップ](manual/docs/how-to.md)・[接続設定](manual/docs/reference.md)・[権限と通知](manual/docs/explanation.md)
 - Docusaurus版は `npm --prefix manual ci --ignore-scripts`、`npm --prefix manual run build` の順で作成します。
 - `scripts/package.ps1 -Binary dist/askbox-eval.exe` でWindows ZIPとSHA256を生成します。配布ZIPでは展開先で `scripts/local.ps1` を使います。
-- サービス登録は管理者用の `scripts/service.ps1 -Action Install -Config C:\Askbox\config.yaml` を使います。実行者はLocalServiceです。実行ファイルと設定に読み取り、データと通知フォルダに書き込みを許し、設定内のパスは絶対パスにします。起動と停止は Start / Stop、解除は Remove。通常ユーザーの同期フォルダにはアクセスできないことがあります。サービス登録と実機復旧は未検証です。
+- サービス登録は管理者用の `scripts/service.ps1 -Action Install -Config C:\Askbox\config.yaml` を使います。実行者はLocalServiceです。実行ファイルと設定に読み取り、データと通知フォルダに書き込みを許し、設定内のパスは絶対パスにします。起動と停止は Start / Stop、解除は Remove。通常ユーザーの同期フォルダにはアクセスできないことがあります。サービス登録、異常終了後の再起動と更新はGitHubのWindowsランナーで試験します。社内端末の再起動と同期は[導入時の確認](design/site-check.md)を参照してください。
 - `scripts/update.ps1 -Archive <ZIP> -ExpectedSha256 <信頼できるSHA256> -Destination <新規フォルダ>` は検証・展開・依存診断まで実施します。サービスを切り替える場合だけ `-Activate -Config <稼働中のYAML> -Origin <稼働中のURL>` を加えます。バックアップ機能を持つ旧版、絶対パス設定、サービスに適切な権限を与えた保護済みの配置先が前提です。停止中に退避して新しい領域へ復元し、切替前後に /healthz の応答を検査し、切替後の起動・応答確認失敗時は旧サービスのコマンドに戻します。セッション、購読、移管コード、未送信通知、実行中の調査は引き継がないため、先に滞留を解消し、メンテナンス中は利用者の接続を止めてください。
 
 [追加調査・権限・品質指標](manual/docs/reference.md)・[バックアップの設定と復元](manual/docs/how-to.md)・[Windows認証プロキシの条件](design/security.md)

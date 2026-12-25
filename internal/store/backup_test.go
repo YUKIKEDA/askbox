@@ -51,6 +51,10 @@ func TestBackupManage(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
+	var exported int
+	if err = db.QueryRow("SELECT exported FROM events WHERE kind='question.created'").Scan(&exported); err != nil || exported != 2 {
+		t.Fatal("restored event marked delivered", exported, err)
+	}
 	if list, e := db.List("me", false, "修正後", 0); e != nil || len(list) != 1 {
 		t.Fatal(list, e)
 	}

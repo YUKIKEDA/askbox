@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -73,5 +74,31 @@ func TestReviewAndAssigneeIndependent(t *testing.T) {
 		if err != nil || len(items) != 1 || items[0].Review != dev || (items[0].Assignee == "agent") != dev {
 			t.Fatal(items, err)
 		}
+	}
+}
+
+func TestDatabaseFullRollsBackIntake(t *testing.T) {
+	db, e := Open(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer func() { _ = db.Close() }()
+	if _, e = db.Exec("PRAGMA max_page_count=1"); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = db.Create(Question{Body: strings.Repeat("a", 128<<10)}, "owner"); e == nil || !strings.Contains(e.Error(), "full") {
+		t.Fatal(e)
+	}
+	if _, e = db.Exec("PRAGMA max_page_count=100000"); e != nil {
+		t.Fatal(e)
+	}
+	for _, table := range []string{"questions", "events", "jobs", "grants"} {
+		var n int
+		if e = db.QueryRow("SELECT count(*) FROM " + table).Scan(&n); e != nil || n != 0 {
+			t.Fatal(table, n, e)
+		}
+	}
+	if _, e = db.Create(Question{Body: "retry"}, "owner"); e != nil {
+		t.Fatal(e)
 	}
 }

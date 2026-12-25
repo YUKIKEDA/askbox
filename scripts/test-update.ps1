@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][ValidatePattern('^check-[a-zA-Z0-9_]+$')][string]$Fixture)
+param([Parameter(Mandatory=$true)][ValidatePattern('^check-[a-zA-Z0-9_]+$')][string]$Fixture,[string]$Binary='dist/askbox.exe')
 $ErrorActionPreference='Stop'
 # Local stand-ins for the service controller. Never register, start, or stop an OS service.
 function Invoke-WebRequest {
@@ -33,7 +33,7 @@ $live=Join-Path $dir 'fixture'
 Copy-Item -LiteralPath $fixturePath -Destination $live -Recurse
 $config=Join-Path $dir 'service.yaml'
 [IO.File]::WriteAllText($config,"data: '$live'",[Text.UTF8Encoding]::new($false))
-$old='"{0}" -config "{1}"' -f (Join-Path $base 'dist/askbox.exe'),$config
+$old='"{0}" -config "{1}"' -f (Resolve-Path -LiteralPath $Binary).ProviderPath,$config
 foreach($scenario in 'startup','unhealthy','ok') {
  $simulateFailure=$scenario -ne 'ok'
  $fakeService=@{ State='Running'; Status='Running'; Starts=0; PathName=$old }

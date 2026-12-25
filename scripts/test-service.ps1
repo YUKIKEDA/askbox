@@ -34,6 +34,23 @@ try {
  Stop-Process -Id $svc.ProcessId -Force
  Start-Sleep 62
  Assert-AskboxReady
+ # Inject only the failed readiness signal. The service, DB, update and rollback are real.
+ $trial=Join-Path $root 'failed'
+ & {
+  function Invoke-WebRequest {
+   $current=Get-CimInstance Win32_Service -Filter "Name='Askbox'"
+   if ($current.PathName.Contains($trial)) {return @{StatusCode=503}}
+   Microsoft.PowerShell.Utility\Invoke-WebRequest -Uri "$origin/healthz" -TimeoutSec 3
+  }
+  try {
+   ./scripts/update.ps1 -Archive dist/Askbox-Windows.zip -ExpectedSha256 $sha -Destination $trial -Config $yaml -Origin $origin -Activate -ReadySeconds 10
+   throw 'Expected rollback'
+  } catch {
+   if ($_.Exception.Message -ne 'Askbox health check failed') {throw}
+  }
+ }
+ if ((Get-CimInstance Win32_Service -Filter "Name='Askbox'").PathName -ne $svc.PathName) {throw 'Old service not restored'}
+ Assert-AskboxReady
  ./scripts/update.ps1 -Archive dist/Askbox-Windows.zip -ExpectedSha256 $sha -Destination (Join-Path $root 'next') -Config $yaml -Origin $origin -Activate
  Assert-AskboxReady
  ./scripts/service.ps1 -Action Stop

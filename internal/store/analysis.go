@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	archivepath "path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -68,13 +69,15 @@ func excelText(path string) string {
 		return ""
 	}
 	defer func() { _ = r.Close() }()
-	var names, shared []string
+	var shared []string
+	names := map[string]string{}
+	refs := map[string]string{}
 	var out strings.Builder
 	budget := uint64(24 << 20)
 	for pass := 0; pass < 2; pass++ {
 		for _, entry := range r.File {
 			sheet := strings.HasPrefix(entry.Name, "xl/worksheets/sheet") && strings.HasSuffix(entry.Name, ".xml")
-			if (pass == 1) != sheet || (!sheet && entry.Name != "xl/workbook.xml" && entry.Name != "xl/sharedStrings.xml") {
+			if (pass == 1) != sheet || (!sheet && entry.Name != "xl/_rels/workbook.xml.rels" && entry.Name != "xl/workbook.xml" && entry.Name != "xl/sharedStrings.xml") {
 				continue
 			}
 			if entry.UncompressedSize64 > budget {
@@ -88,9 +91,8 @@ func excelText(path string) string {
 			dec := xml.NewDecoder(io.LimitReader(f, 8<<20))
 			if sheet {
 				name := entry.Name
-				index, _ := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(name, "xl/worksheets/sheet"), ".xml"))
-				if index > 0 && index <= len(names) {
-					name = names[index-1] + " (" + name + ")"
+				if label := names[refs[name]]; label != "" {
+					name = label + " (" + name + ")"
 				}
 				fmt.Fprintln(&out, name)
 			}
@@ -104,11 +106,31 @@ func excelText(path string) string {
 					continue
 				}
 				switch tag.Name.Local {
-				case "sheet":
-					for _, a := range tag.Attr {
-						if a.Name.Local == "name" {
-							names = append(names, a.Value)
+				case "Relationship":
+					var rel struct {
+						ID     string `xml:"Id,attr"`
+						Target string `xml:"Target,attr"`
+						Mode   string `xml:"TargetMode,attr"`
+					}
+					if entry.Name == "xl/_rels/workbook.xml.rels" && dec.DecodeElement(&rel, &tag) == nil && rel.ID != "" && rel.Mode != "External" {
+						target := rel.Target
+						if !strings.HasPrefix(target, "/") {
+							target = archivepath.Join("xl", target)
 						}
+						refs[strings.TrimPrefix(target, "/")] = rel.ID
+					}
+				case "sheet":
+					var label, id string
+					for _, a := range tag.Attr {
+						switch a.Name.Local {
+						case "id":
+							id = a.Value
+						case "name":
+							label = a.Value
+						}
+					}
+					if id != "" && entry.Name == "xl/workbook.xml" {
+						names[id] = label
 					}
 				case "si":
 					var item struct {
@@ -120,16 +142,17 @@ func excelText(path string) string {
 					}
 				case "c":
 					var cell struct {
-						Ref     string `xml:"r,attr"`
-						Type    string `xml:"t,attr"`
-						Value   string `xml:"v"`
-						Formula string `xml:"f"`
-						Text    string `xml:"is>t"`
+						Ref     string   `xml:"r,attr"`
+						Type    string   `xml:"t,attr"`
+						Value   string   `xml:"v"`
+						Formula string   `xml:"f"`
+						Text    string   `xml:"is>t"`
+						Runs    []string `xml:"is>r>t"`
 					}
 					if dec.DecodeElement(&cell, &tag) != nil {
 						continue
 					}
-					value := cell.Value + cell.Text
+					value := cell.Value + cell.Text + strings.Join(cell.Runs, "")
 					if cell.Type == "s" {
 						if i, e := strconv.Atoi(value); e == nil && i >= 0 && i < len(shared) {
 							value = shared[i]

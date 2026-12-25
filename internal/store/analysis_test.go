@@ -17,6 +17,7 @@ func TestOffice(t *testing.T) {
 		want    string
 	}{
 		{"xlsx", map[string]string{"xl/workbook.xml": `<sheets><sheet name="請求"/></sheets>`, "xl/sharedStrings.xml": `<sst><si><t>単価</t></si></sst>`, "xl/worksheets/sheet1.xml": `<row><c r="A1" t="s"><v>0</v></c><c r="B1" t="e"><f>1/0</f><v>#DIV/0!</v></c></row>`}, "B1 =1/0 → エラー #DIV/0!"},
+		{"xlsx", map[string]string{"xl/workbook.xml": `<sheets xmlns:r="relationships"><sheet name="先頭" r:id="r3"/><sheet name="末尾" r:id="r7"/></sheets>`, "xl/_rels/workbook.xml.rels": `<Relationships><Relationship Id="r7" Target="/xl/worksheets/sheet1.xml"/></Relationships>`, "xl/worksheets/sheet1.xml": `<row><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><r><t>明</t></r><r><t>細</t></r></is></c></row>`, "xl/sharedStrings.xml": `<sst><si><t>単価</t></si></sst>`}, "末尾 (xl/worksheets/sheet1.xml)\nA1 単価\nB1 明細"},
 		{"docx", map[string]string{"word/document.xml": `<p><t>見出し</t></p>`}, "見出し"},
 		{"pptx", map[string]string{"ppt/slides/slide2.xml": `<a><sp><cNvPr id="2" name="開始"/><t>発表</t></sp><cxnSp><stCxn id="2"/><endCxn id="3"/></cxnSp></a>`}, "接続 2 → 3"},
 	} {
