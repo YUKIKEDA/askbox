@@ -1,0 +1,51 @@
+listen: "127.0.0.1:8080"
+data: ".local/data"
+# Create this directory before starting. No cloud integration is required.
+notifications: ".local/events"
+# sources:
+#   - name: Example
+#     directory: "C:/path/to/trusted-local-repository"
+#     revision: "HEAD"
+#     optional: true  # an administrator enables it in the UI
+#   - name: Demo
+#     repository: "example/demo"
+#     optional: true
+#     code_minutes: 15
+#     metadata_minutes: 30
+#     metadata_pages: 3
+#     pull_details: 5
+#     allow_issue: false
+# repository_owners: ["example"]  # UI can add github.com repositories as disabled candidates.
+# windows_aliases: { 'DOMAIN\developer': 'local-developer' } # TLS and a trusted local proxy only.
+# backup:
+#   directory: "D:/AskboxBackups"
+#   hours: 24
+#   keep: 7
+#   include_config: true  # requires a separately stored ASKBOX_BACKUP_KEY
+#   environment: ["ASKBOX_AI_KEY"]
+workers: 2
+# scanner: "C:/path/to/approved-scanner.exe"
+ai:
+  provider: "off"
+  claude_login: false  # Claude Code の既存ログインを使う場合のみ true
+  allow_question: false
+  allow_code: false
+  allow_extracts: false
+  report_usage: false
+  max_tokens: 4096
+  # input_usd_per_million: 0
+  # output_usd_per_million: 0
+  # search:
+  #   provider: local
+  #   endpoint: http://127.0.0.1:11434/v1/chat/completions
+  #   model: phi3
+  #   structured: true
+  #   allow_question: true
+  #   allow_code: true
+  #   max_tokens: 256
+  # knowledge:
+  #   provider: copilot
+  #   allow_question: true
+channels:
+  push_hosts: []
+  push_contact: ""

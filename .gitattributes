@@ -1,0 +1,6 @@
+# Keep checkout bytes consistent with oxfmt and gofmt on Windows and Linux.
+web/src/** text eol=lf
+*.go text eol=lf
+*.mjs text eol=lf
+*.py text eol=lf
+*.png binary

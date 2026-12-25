@@ -1,0 +1,277 @@
+<!doctype html>
+<!-- Askbox prototype: compare discovery by list, guide or inbox via ?variant=A/B/C. -->
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob:; media-src blob:">
+<title>Askbox | UIプロトタイプ</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172944;font:15px/1.65 "Yu Gothic UI","Meiryo",sans-serif;overflow-wrap:anywhere;--blue:#1958cf;--line:#dce3ee;--muted:#556780}button,input,textarea{font:inherit;color:inherit}button{border:0;cursor:pointer;background:none;font-weight:600;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;text-align:left;line-height:1.5}button:hover,.link,.active{color:var(--blue)}button:focus-visible,input:focus,textarea:focus{outline:3px solid #629fff;outline-offset:2px}svg{flex:none;vertical-align:middle}h1,h2,h3,p{margin:0}h1{font-size:25px;line-height:1.5}h2{font-size:19px;display:flex;align-items:center;gap:9px}h3{font-size:16px}small,.muted{font-size:13px;color:var(--muted)}.row,.between,header nav,.actions{display:flex;align-items:center;gap:14px}.between{justify-content:space-between}.actions{flex-wrap:wrap;gap:10px}.stack{display:grid;gap:20px}.stack>*,.grid>*,.row>*,.between>*{min-width:0}.wrap,main{width:min(1140px,92%);margin:auto}header{border-bottom:1px solid var(--line);background:white}header .wrap{height:72px;gap:36px}.logo{font:bold 26px Arial;letter-spacing:-1px;color:#122d55}.primary,.secondary{padding:10px 18px;border-radius:8px;min-height:42px}.primary{background:var(--blue);color:white}.primary:hover{background:#1344a1;color:white}.secondary{background:white;border:1px solid #abbdd6;color:#234675}.secondary:hover,.option:hover,.item:hover{background:#f4f8ff}header nav{height:100%;gap:30px}nav button{height:100%;border-bottom:3px solid transparent;padding-top:3px}nav .active{border-color:var(--blue)}.end{margin-left:auto}main{padding:30px 0 120px}.hero{position:relative;isolation:isolate;overflow:hidden;border-radius:16px;background:linear-gradient(108deg,#eff6ff,#dfedff);padding:30px 36px 33px;margin-bottom:34px}.art{position:absolute;right:2%;width:30%;height:100%;top:0;z-index:-1}.search{display:flex;align-items:center;background:white;border:1px solid #abbdd6;border-radius:9px;padding:5px 6px 5px 16px;gap:10px;box-shadow:0 2px 5px #1948800b}.hero .search{width:67%;margin-top:17px}.search input{flex:1;min-width:0;border:0;padding:7px 0;background:none;font-size:16px;outline:0}.search:focus-within{border-color:var(--blue);box-shadow:0 0 0 2px #b2d1ff}::placeholder{color:#64758c}.grid{display:grid;grid-template-columns:minmax(0,1fr) 322px;align-items:start;gap:38px}.panel{border:1px solid var(--line);border-radius:12px;padding:21px 22px;background:white}.panel h2{font-size:17px}.panel h2 svg,h2 svg,.option svg{color:var(--blue)}.tabs{background:#f0f3f8;border-radius:8px;display:inline-flex;padding:3px}.tabs button{padding:5px 13px;color:var(--muted);font-size:14px;border-radius:6px}.tabs .active{background:white;box-shadow:0 1px 4px #142a5426;color:var(--blue)}.list{margin-top:14px;border-top:1px solid var(--line)}.item{width:100%;justify-content:start;align-items:start;gap:18px;border-bottom:1px solid var(--line);padding:18px 3px}.body{display:grid;gap:4px;min-width:0;flex:1}.body b{font-size:17px}.body small,.excerpt,time{font-weight:400;font-size:13px;color:var(--muted)}.excerpt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}.badge{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:bold;border-radius:6px;background:#edf3ff;color:#204fb7;padding:3px 9px;white-space:nowrap;width:fit-content}.s0{background:#fff3de;color:#8a5100}.s3{background:#e6f6ef;color:#127150}.s1{background:#eeeefe;color:#5046a9}.sideitem{width:100%;display:grid;justify-items:start;justify-content:stretch;gap:7px;text-align:left;padding:15px 0;border-bottom:1px solid var(--line)}.sideitem:last-child{padding-bottom:0;border:0}.sideitem .between{width:100%}.guide{display:flex;justify-content:start;gap:11px;padding:14px 0;width:100%;border-bottom:1px solid var(--line)}.guide:last-child{border:0;padding-bottom:0}.guide svg{color:#547097}.float{position:fixed;z-index:4;bottom:16px;left:50%;transform:translateX(-50%);background:#14233b;color:white;padding:6px 9px;border-radius:28px;box-shadow:0 5px 20px #19274138;display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px}.float button{color:white;padding:7px;border-radius:20px}.float button:hover{background:#42536d}.float span{padding:0 10px;border-right:1px solid #657388;color:#c5d4ee}.narrow{max-width:790px;margin:auto}.field,textarea{border:1px solid #a4b4cb;padding:11px 13px;width:100%;border-radius:7px;background:white;font-weight:400}textarea{resize:vertical;min-height:185px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:15px}label{display:grid;font-weight:bold;gap:6px}.drop{border:1px dashed #859cbc;background:#f7faff;padding:14px;border-radius:9px}.drop.over{background:#d7eaff}.file{margin:10px 0;display:flex;align-items:center;gap:12px}.file img,.file video{max-width:45%;max-height:180px}.file img{cursor:zoom-in}dialog{border:0;border-radius:12px;max-width:94%}dialog img{max-width:100%;max-height:80vh}dialog::backdrop{background:#122139a6}.option{display:flex;width:100%;justify-content:space-between;border:1px solid #a9bedc;color:#194581;padding:14px 16px;border-radius:8px}.notice{background:#eff6ff;border-radius:10px;padding:18px;color:#184583}.pre{white-space:pre-wrap}.rule{border-top:1px solid var(--line);padding-top:18px}summary{cursor:pointer;font-weight:600}details[open]>summary{margin-bottom:14px}.center{text-align:center;margin:40px auto 34px;max-width:750px}.center h1{font-size:30px;margin-bottom:22px}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:18px 0 35px}.tile{display:grid;justify-content:start;align-content:start;gap:12px;padding:24px}.tile svg{color:var(--blue)}.tile:hover{border-color:var(--blue)}.inbox{display:grid;grid-template-columns:220px minmax(0,1fr);gap:26px}.rail{align-self:start;display:grid;gap:6px;background:#f3f6fb;border-radius:12px;padding:18px 12px}.rail button{justify-content:start;padding:10px;border-radius:7px}.rail .active{background:#deebff}.compact .item{padding:13px 4px;align-items:center}.compact .body b{font-size:15px}.compact .excerpt{display:none}.compact .body{gap:0}.empty{padding:24px 0;color:var(--muted)}.tech{background:#f5f7fb;padding:18px;border-radius:9px;line-height:2}ol{padding-left:24px;margin:0}li{padding:5px}.back{justify-self:start;color:#435977}.split{display:flex;align-items:center;gap:8px}.mobile{display:none}
+@media(max-width:930px){.grid{grid-template-columns:1fr;gap:26px}header .wrap{gap:15px}header nav{gap:16px}.inbox{grid-template-columns:1fr}.rail{display:flex;flex-wrap:wrap}.art{right:0}.hero .search{width:73%}}
+@media(max-width:720px){header .wrap{height:auto;flex-wrap:wrap;gap:0;padding-top:10px}header nav{order:4;width:100%;height:46px;justify-content:space-around}header .primary{padding:8px 12px;min-height:36px}.desktop,.art{display:none}.mobile{display:inline-flex}.end{gap:10px}main{padding-top:20px}.hero{padding:20px 14px;margin-bottom:22px}.hero .search{width:100%;margin-top:12px}.search{gap:6px;padding:4px 5px 4px 9px}.search .primary{padding:7px 12px;min-height:38px}.search input{font-size:14px}h1,.center h1{font-size:21px}h2{font-size:17px}.item{gap:10px;padding:14px 0}.body b{font-size:15px}.item time{display:none}.badge{font-size:13px;padding:3px 6px}.tabs button{padding:5px 8px;font-size:13px}.between{gap:6px;flex-wrap:wrap}.panel{padding:16px}.tiles{grid-template-columns:1fr;gap:9px}.tile{display:flex;padding:14px}.tile small{display:none}.center{margin:20px 0}.float{bottom:9px;gap:1px}.float span{padding:0 6px}.stack{gap:16px}.rail{padding:6px}.rail button{padding:7px}.primary,.secondary{padding:10px 13px}.fields{gap:10px}}
+.item .badge{min-width:88px}@media(max-width:720px){.item .badge{min-width:69px}}
+.count{color:#2150a8;background:#eff5ff;padding:4px 10px;border-radius:6px;font-size:14px;font-weight:bold}
+.past,#current{display:flex;gap:12px;align-items:center}
+.past{position:relative;padding-bottom:14px;font-size:14px}
+.past button{margin-left:auto;flex:none;padding:7px}
+.past:before{content:"";position:absolute;top:31px;bottom:-14px;left:13px;width:2px;background:#c7d8ef}
+.tick,#current span{flex:none;border-radius:50%;width:28px;height:28px;display:grid;place-items:center;color:white;background:var(--blue);font-size:15px;z-index:1}
+.tick{background:#def4ed;color:#116448}
+#current{font-size:20px;outline:none}
+.choices{display:grid;gap:10px}.choices:empty{display:none}
+@media(max-width:720px){#current{font-size:17px}.count{font-size:13px}.past{gap:8px}.panel .between.rule{gap:14px}}
+.waiting{padding:26px;border-color:#bbd0f2;background:linear-gradient(#f3f8ff,white 85%);gap:24px}
+.waiting h2{font-size:19px}.waiting #eta{color:#174eb4;font-size:17px}.waiting .rule{gap:12px}
+.spin{width:23px;height:23px;border-radius:50%;border:3px solid #c4d9fb;border-top-color:#1958cf;animation:turn .9s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+.track{display:flex;justify-content:space-between;gap:14px;color:#586c86;font-weight:600;font-size:14px}
+.track>div{display:flex;align-items:center;gap:8px;flex:1;position:relative}
+.track>div:not(:last-child):after{content:"";height:1px;background:#bbcde4;flex:1}
+.track span{display:grid;place-items:center;border-radius:50%;background:#e5ebf3;width:25px;height:25px;flex:none}
+.track .working{color:#1857cb}.working span{background:#1958cf;color:white;box-shadow:0 0 0 4px #dceaff}
+.track .finished{color:#15694b}.finished span{background:#def4ed}
+.float [aria-pressed=true]{background:#385988}
+.toast{position:fixed;z-index:8;top:12px;right:4%;display:flex;gap:14px;padding:15px 18px;background:#163768;color:white;border-radius:10px;max-width:min(92%,470px);box-shadow:0 5px 16px #17345630}
+.toast button:hover{color:#d8edff}
+@media(max-width:720px){.waiting{padding:16px;gap:16px}.waiting h2,.waiting #eta{font-size:16px}.track{display:grid;gap:12px}.track>div:after{display:none}.waiting .between{gap:10px}.float button[aria-pressed]{padding:6px 5px}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+<header></header><main></main><div class="float"></div><dialog onclick="this.close()"><img alt="添付画像の拡大表示"></dialog>
+<script>
+'use strict'
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const paths={search:'M19 19l-4-4 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0',plus:'M5 12h14M12 5v14',user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',doc:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h5',right:'M9 5l7 7-7 7',left:'M15 5l-7 7 7 7',reset:'M4 10a8 8 0 1 1 1 7M4 4v6h6',check:'M4 12l5 5L20 6',chat:'M3 4h18v13H10l-6 4v-4H3zM8 9h8m-8 4h5',clip:'M8 13l7-7a3 3 0 0 1 4 4L9 20a5 5 0 0 1-7-7L13 2M18 14l-7 7',dev:'M8 5l-7 7 7 7M16 5l7 7-7 7M14 3l-4 18',close:'M6 6l12 12M6 18L18 6'}
+const icon=(n,w=18)=>'<svg width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[n]+'"/></svg>'
+const logo='<svg width="34" height="34" viewBox="0 0 36 36"><path fill="#1759d6" d="M2 10Q2 4 8 4H28Q34 4 34 10V23Q34 29 28 29H16L7 35V29Q2 28 2 23Z"/><path d="M10 22L17 11H20L26 22H22L18 15L14 22Z" fill="white"/><circle fill="#8ae6ff" cx="18" cy="22" r="2"/></svg>Askbox'
+const art='<svg class="art" viewBox="0 0 330 185" fill="none" aria-hidden="true"><ellipse cx="167" cy="160" rx="129" ry="9" fill="#cadaf8"/><path d="M53 59Q51 48 63 48H115L132 63H239Q248 63 248 73L241 151H66Z" fill="#275ac6"/><g transform="rotate(-10 145 90)"><rect x="89" y="24" width="102" height="114" rx="8" fill="#f9fcff" stroke="#a5c3fa" stroke-width="2"/><path d="M107 43h41m-41 13h67m-67 12h48" stroke="#86aef6" stroke-width="5" stroke-linecap="round"/></g><g transform="rotate(9 185 85)"><rect x="142" y="29" width="87" height="108" rx="7" fill="white" stroke="#a5c3fa" stroke-width="2"/><path d="M158 49h26m-26 13h54m-54 13h44" stroke="#98baff" stroke-width="5" stroke-linecap="round"/></g><path d="M65 151L76 89Q77 81 87 81H247Q257 81 254 91L240 149Q238 158 228 158H74Q64 158 65 151" fill="#5589ee"/><path d="M87 94h150" stroke="#84abfb" stroke-width="3"/><g stroke-width="7"><path d="M240 127l36 34" stroke="#183d91" stroke-width="15" stroke-linecap="round"/><circle cx="220" cy="106" r="34" fill="#eefaff" stroke="#183d91"/><path d="M204 106l11 10 19-21" stroke="#1b9d91" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M36 89v22m-11-11h22m222-70v24m-12-12h24" stroke="#6198f7" stroke-width="4" stroke-linecap="round"/><circle cx="290" cy="97" r="5" fill="#4bb9ae"/><circle cx="66" cy="24" r="4" fill="#4bb9ae"/></svg>'
+const guides=[
+['請求書を再発行する方法','販売管理','「売上管理」から「請求書一覧」を開きます。','対象月と取引先で検索し、請求書を選択します。','「プレビュー」で内容を確認し、「再発行」を選びます。'],
+['CSVファイルの取り込み手順','在庫管理','「在庫管理」の「一括取込」を開きます。','最新のテンプレートを取得し、見出しの順序を確認します。','CSV形式で保存し、取り込み前のプレビューでエラーを確認します。'],
+['勤怠の打刻を修正する方法','勤怠管理','「勤務表」で対象日を選択します。','「打刻修正」から正しい時刻と理由を入力します。','内容を確認し、承認者に申請します。'],
+['経費精算に領収書を添付する方法','経費精算','「経費申請」を開き、対象の明細を選択します。','「証憑を追加」から領収書の画像を選びます。','プレビューで日付と金額が読めることを確認します。'],
+['パスワードを変更する方法','共通設定','右上の利用者メニューを開きます。','「アカウント設定」で「パスワード変更」を選択します。','現在のパスワードと新しいパスワードを入力して保存します。']]
+const status=['未対応','対応中','回答済み','解決済み']
+let qs=[
+['請求書の再発行ボタンが押せません','先月分の請求書を再発行したいのですが、ボタンがグレーになっています。','田中 美咲','経理部',2,'12分前',0,true],
+['CSVを取り込むと文字化けします','在庫管理で商品マスタを取り込むと、商品名の一部が文字化けします。','鈴木 健太','物流部',3,'35分前',1],
+['勤怠の打刻漏れを修正したい','昨日の退勤を打刻し忘れてしまいました。後から修正する方法はありますか？','佐藤 葵','総務部',3,'1時間前',2],
+['経費精算で領収書が添付できません','領収書の写真を選択しても、プレビューが表示されません。','田中 美咲','経理部',1,'2時間前',3,true],
+['パスワード変更後にログインできない','新しいパスワードを入力するとエラーが表示されます。','山本 奏','営業部',0,'3時間前',4],
+['請求書の印刷時に余白が入る','印刷すると2ページ目に空白のページが追加されます。','井上 亮','営業部',3,'昨日',0],
+['商品マスタの一括更新について','取り込み用のテンプレートが見つかりません。','高橋 遥','商品部',2,'昨日',1]
+].map(([title,body,name,dept,s,time,g,mine],id)=>({id,title,body,name,dept,s,time,g,mine,steps:[],files:[],answer:({1:'CSVの保存形式をUTF-8に変更してから、プレビューで商品名をご確認ください。',2:guides[2].slice(2).join('\n'),5:'印刷設定で「用紙に合わせる」を選択してください。',6:'「一括取込」画面の右上にある「テンプレートを取得」を選んでください。'})[id]}))
+const get=id=>qs.find(q=>q.id==id), personal=()=>qs.filter(q=>q.mine)
+let variant=new URL(location.href).searchParams.get('variant')||'A',filter=0,draft={},devTab=0
+const variants={A:'一覧と検索',B:'ガイド中心',C:'受信箱'}
+if(!Object.hasOwn(variants,variant))variant='A'
+const route=()=>location.hash.slice(1).split('/'),go=p=>{if(location.hash==='#'+p)render();else location.hash=p}
+const btn=(p,t,c='')=>`<button class="${c}" onclick="go('${p}')">${t}</button>`
+const badge=q=>q.pending?'<span class="badge s1">確認待ち</span>':q.checking?'<span class="badge">調査中</span>':`<span class="badge s${q.s}">${q.s===3?icon('check',14):''}${q.s===2&&q.mine?'回答あり':status[q.s]}</span>`
+const meta=q=>esc([q.dept,q.name].filter(Boolean).join('　'))
+const empty=t=>'<p class="empty">'+t+'</p>'
+function switcher(d){
+ const keys=Object.keys(variants);variant=keys[(keys.indexOf(variant)+d+3)%3]
+ const u=new URL(location.href);u.searchParams.set('variant',variant);try{history.replaceState(null,'',u)}catch{}
+ if(!route()[0]||route()[0]==='home')render();else go('home')
+}
+function resetDemo(){history.replaceState(null,'',location.href.split('#')[0].split('?')[0]+'?variant='+variant);location.reload()}
+function bar(){$('.float').innerHTML=`<span>試作</span><button aria-label="前の案" onclick="switcher(-1)">${icon('left')}</button>${variant}　${variants[variant]}<button aria-label="次の案" onclick="switcher(1)">${icon('right')}</button>${btn('dev',icon('dev')+' 開発者')}<button title="初期状態に戻す" aria-label="リセット" onclick="if(confirm('投稿や操作履歴をリセットしますか？'))resetDemo()">${icon('reset')}</button>`}
+document.onkeydown=e=>{if(e.target.closest('input,textarea,[contenteditable]')||e.altKey||e.ctrlKey||e.metaKey)return;if(['ArrowLeft','ArrowRight'].includes(e.key))switcher(e.key==='ArrowLeft'?-1:1)}
+function search(v=''){return `<form class="search" onsubmit="event.preventDefault();go('search/'+encodeURIComponent(this.elements.term.value.trim()))">${icon('search',23)}<input type="search" name="term" aria-label="質問や操作ガイドを検索" placeholder="質問や操作ガイドを検索" value="${esc(v)}"><button class="primary">検索</button></form>`}
+function rows(items,dev=false){return '<div class="list">'+(items.map(q=>btn((dev?'review/':'q/')+q.id,`${badge(q)}<span class="body"><b>${esc(q.title)}</b><span class="excerpt">${esc(q.body||q.files[0]?.name)}</span><small>${meta(q)}　 ·　${q.answer||q.approved||q.id===0?1:0} 件の回答　${q.private?'本人・開発者のみ':''}${dev&&q.pending?'承認待ち':''}<span class="mobile">　${when(q)}</span></small></span><time>${when(q)}</time>`,'item')).join('')||empty('該当する質問はありません。'))+'</div>'}
+function tabs(){return '<div class="tabs">'+['すべて','未解決','解決済み'].map((t,i)=>`<button class="${filter===i?'active':''}" onclick="filter=${i};render()">${t}</button>`).join('')+'</div>'}
+const filtered=items=>items.filter(q=>!filter||(filter===1?q.s<3:q.s===3))
+function links(ids){return ids.map(i=>btn('guide/'+i,icon('doc')+esc(guides[i][0])+'<span class="end">'+icon('right',15)+'</span>','guide')).join('')}
+function mine(){return `<section class="panel"><div class="between"><h2>${icon('user',20)}自分の質問</h2>${btn('mine','すべて見る','link')}</div>${personal().slice(0,2).map(q=>btn('q/'+q.id,`<span class="between">${badge(q)}<time>${when(q)}</time></span>${esc(q.title)}`,'sideitem')).join('')}</section>`}
+const recent=()=>`<section><div class="between"><h2>最近の質問</h2>${tabs()}</div>${rows(filtered(qs.filter(q=>!q.private)))}</section>`
+function VariantA(){return `<div class="hero">${art}<h1>どのようなことでお困りですか？</h1>${search()}</div><div class="grid">${recent()}<aside class="stack">${mine()}<section class="panel"><div class="between"><h2>${icon('book',20)}操作ガイド</h2>${btn('guides','一覧へ','link')}</div>${links([0,1,2,3])}</section></aside></div>`}
+function VariantB(){return `<div class="center"><h1>何をしたいですか？</h1>${search()}</div><h2>よく使う操作ガイド</h2><section class="tiles">${guides.slice(0,3).map((g,i)=>btn('guide/'+i,icon('book',28)+'<small>'+g[1]+'</small>'+g[0]+icon('right'),'panel tile')).join('')}</section><div class="grid">${recent()}${mine()}</div>`}
+let box=0
+function VariantC(){return `<section class="inbox"><aside class="rail">${['自分の質問','回答あり','公開質問','操作ガイド'].map((t,i)=>`<button class="${box===i?'active':''}" onclick="box=${i};render()">${icon(['user','chat','search','book'][i])}${t}</button>`).join('')}</aside><div class="stack compact">${search()}<section><h1>${['自分の質問','回答あり','公開質問','操作ガイド'][box]}</h1>${box===3?links([0,1,2,3,4]):rows([personal(),personal().filter(q=>q.s===2),qs.filter(q=>!q.private)][box])}</section></div></section>`}
+function match(v){let words=v.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean)
+ const test=s=>words.every(w=>s.toLowerCase().includes(w)||['請求','再発行','勤怠','打刻','csv','経費','添付','在庫','領収書','パスワード','ログイン'].some(k=>w.includes(k)&&s.toLowerCase().includes(k)))
+ return [guides.map((g,i)=>test(g.join(' '))?i:-1).filter(i=>i>=0),qs.filter(q=>test([q.title,q.body,q.name,q.dept,q.answer].join(' ')))]}
+function results(v){const [ids,items]=match(v);return `<div class="narrow stack">${search(v)}<div class="between"><h1>${v?'「'+esc(v)+'」の検索結果':'すべての検索結果'}</h1><button class="primary" onclick="startDraft(decodeURIComponent(route()[1]||''))">この内容で質問する</button></div><section><h2>操作ガイド</h2>${links(ids)||empty('該当するガイドはありません。')}</section><section><div class="between"><h2>質問</h2>${tabs()}</div>${rows(filtered(items))}</section></div>`}
+function guide(i){let g=guides[i];return `<section class="narrow stack">${btn('guides',icon('left')+'操作ガイド','back')}<small>${g[1]}</small><h1>${g[0]}</h1><ol class="panel">${g.slice(2).map(t=>'<li>'+t+'</li>').join('')}</ol><div class="actions">${btn('home','ホームに戻る','secondary')}<button class="primary" onclick="startDraft(guides[${i}][0]+'について')">この内容で質問する</button></div></section>`}
+function startDraft(body=''){draft={body,name:'田中 美咲',dept:'経理部',files:[]};go('new')}
+function related(){let [ids,items]=draft.body?match(draft.body):[[0,1,2],[]];$('#related').innerHTML='<h2>'+icon('book')+(draft.body?'関連する情報':'よく見る操作ガイド')+'</h2>'+links(ids.slice(0,3))+items.slice(0,2).map(q=>btn('q/'+q.id,icon('chat')+esc(q.title),'guide')).join('')+(!items.length&&!ids.length?empty('関連する情報は見つかりませんでした。'):'')}
+function files(a,edit=false){return a.map((f,i)=>`<div class="file">${f.type.startsWith('image/')?`<img src="${f.url}" alt="添付画像" onclick="$('dialog img').src=this.src;$('dialog').showModal()">`:f.type.startsWith('video/')?`<video src="${f.url}" controls></video>`:icon('doc')}<span>${esc(f.name)}<br><small>${Math.ceil(f.size/1024)} KB</small></span>${edit?`<button type="button" aria-label="添付を外す" onclick="draft.files.splice(${i},1);refreshFiles()">${icon('close')}</button>`:''}</div>`).join('')}
+function refreshFiles(){$('#files').innerHTML=files(draft.files,true);$('#body').required=!draft.files.length}
+function addFiles(list){for(let f of list)draft.files.push({name:f.name,size:f.size,type:f.type,url:URL.createObjectURL(f)});refreshFiles()}
+function compose(){if(!draft.files)draft={name:'田中 美咲',dept:'経理部',files:[],body:''}
+return `<div class="stack"><h1>質問する</h1><div class="grid"><form id="post" class="stack" onsubmit="event.preventDefault();postQuestion()" onpaste="if(event.clipboardData.files.length){event.preventDefault();addFiles(event.clipboardData.files)}" ondragover="event.preventDefault();$('.drop').classList.add('over')" ondragleave="$('.drop').classList.remove('over')" ondrop="event.preventDefault();$('.drop').classList.remove('over');addFiles(event.dataTransfer.files)">
+<div class="fields"><label>名前<input class="field" required pattern=".*\\S.*" value="${esc(draft.name)}" oninput="draft.name=this.value"></label><label>部署（任意）<input class="field" value="${esc(draft.dept)}" oninput="draft.dept=this.value"></label></div>
+<label>お困りの内容<textarea id="body" placeholder="例：請求書の再発行ボタンが押せません" oninput="this.setCustomValidity('');draft.body=this.value;related()">${esc(draft.body)}</textarea></label>
+<div class="drop"><div class="actions"><button class="secondary" type="button" onclick="$('#pick').click()">${icon('clip')}ファイルを添付</button><input hidden multiple type="file" id="pick" onchange="addFiles(this.files);this.value=''"><small>ドラッグ＆ドロップ、画像の貼り付けもできます</small></div><div id="files"></div></div>
+<div class="between rule"><small>公開範囲　本人と開発者のみ</small><button class="primary">質問を投稿</button></div></form><aside class="stack"><div class="panel" id="related"></div><small>試作版ではファイルの送信・解析は行いません。動作確認にはサンプル資料をお使いください。</small></aside></div></div>`}
+function postQuestion(){let body=draft.body.trim();if(!body&&!draft.files.length){$('#body').setCustomValidity('内容を入力するかファイルを添付してください');$('#body').reportValidity();return}
+const id=qs.length,g=topic(body+' '+draft.files.map(f=>f.name).join(' '))
+function topic(text){
+ const tests=[/請求|再発行|売上/,/csv|文字化け|取込|取り込/i,/打刻|勤怠|退勤/,/領収書|経費|添付/,/ログイン|パスワード|サインイン/]
+ return tests.findIndex(re=>re.test(text.normalize('NFKC')))
+}
+function subject(body,g){
+ const names=['請求書の発行・再発行について','CSVの取り込みについて','勤怠の打刻修正について','経費精算の添付について','ログイン・パスワードについて']
+ if(g===0&&/押せ|グレー/.test(body))return '請求書の再発行ボタンが押せない'
+ if(g===1&&/文字化け/.test(body))return 'CSVの取り込み時に文字化けする'
+ return names[g]||body.split(/[。\n]/).find(s=>s.trim())?.slice(0,38)||'添付資料についての問い合わせ'
+}
+const q={...draft,body,id,g,title:subject(body,g),steps:[],s:0,mine:true,private:true,checking:true,mode,started:Date.now(),duration:mode===1?720:15,time:'たった今'}
+qs.unshift(q)
+draft={};go('q/'+id)
+}
+const modes=['短め','長め','承認あり']
+let mode=0
+const stages=['質問の内容を確認','関連する事例を検索','解決手順を整理']
+function elapsed(q){return Math.max(0,Math.floor((Date.now()-q.started)/1000))}
+function stage(q){return q.pending?3:Math.min(2,Math.floor(elapsed(q)/q.duration*3))}
+function when(q){return q.checking?`<span data-eta="${q.id}">${eta(q)}</span>`:q.time}
+function eta(q){
+ if(q.pending)return '担当者の確認待ち'
+ const left=q.duration-elapsed(q)
+ if(left<=5)return 'まもなく完了'
+ if(left<=20)return left<=10?'あと5〜10秒ほど':'あと10〜20秒ほど'
+ if(left<=60)return 'あと1分以内の見込み'
+ return 'あと約'+Math.ceil(left/60)+'分'
+}
+function waiting(q){
+ const active=stage(q),long=q.duration-elapsed(q)>60
+ const title=q.pending?'担当者が回答を確認します':long?'詳しく調べています':'解決手順を準備しています'
+ const hint=q.pending?'別の作業に戻って大丈夫です。確認が終わると「自分の質問」に回答が届きます。':long?'別の作業に戻って大丈夫です。完了したら「自分の質問」に回答が届きます。':'このまま待つと、自動で手順が表示されます。後から「自分の質問」でも確認できます。'
+ return `<article class="waiting panel stack" aria-label="回答の準備状況" data-stage="${active}" data-long="${long}">
+ <div class="between"><h2>${q.pending?icon('user',23):'<i class="spin"></i>'}${title}</h2><strong id="eta">${q.pending?'完了時刻は未定':q.mode===2?'自動調査 '+eta(q):eta(q)}</strong></div>
+ <div class="track" role="status">${stages.map((s,i)=>`<div class="${i<active?'finished':i===active?'working':''}"><span>${i<active?icon('check',15):i+1}</span>${s}</div>`).join('')}</div>
+ <div class="rule stack"><p>${q.mode===2&&!q.pending?'調査後に担当者の確認が必要です。回答時刻は未定のため、後で「自分の質問」をご確認ください。':hint}</p>
+ <div class="between"><small id="elapsed"></small>${btn('mine','自分の質問へ '+icon('right',15),'link')}</div></div></article>
+ <small>試作版では、このタブを閉じるか再読み込みすると投稿が消えます。</small>`
+}
+function demoControls(){
+ const [page,id]=route(),q=get(id)
+ if(page!=='new'&&!(page==='q'&&q?.checking))return
+ $('.float').innerHTML='<span>試作</span>'+modes.map((label,i)=>`<button aria-pressed="${(q?.mode??mode)===i}" onclick="changeMode(${i})">${label}</button>`).join('')+(q?`<button onclick="finish(get(${q.id}))">${q.pending?'承認する':'待ち時間を省略'}</button>`:'')
+}
+function changeMode(i){
+ mode=i
+ const [p,id]=route()
+ if(p==='new'){demoControls();return}
+ Object.assign(get(id),{mode:i,started:Date.now(),duration:i===1?720:15,pending:false})
+ render()
+}
+function finish(q){
+ const [p,id]=route()
+ if(q.mode===2&&!q.pending)q.pending=true
+ else Object.assign(q,{checking:false,pending:false,s:2,approved:true})
+ const here=p==='q'&&Number(id)===q.id
+ if(here||['home','','mine','dev'].includes(p)||p==='review'&&Number(id)===q.id)render()
+ if(!here&&!q.checking){
+  const toast=document.createElement('div')
+  toast.className='toast'
+  toast.setAttribute('role','status')
+  toast.innerHTML=btn('q/'+q.id,'回答が届きました　'+esc(q.title)+'　'+icon('right'))+'<button aria-label="閉じる">'+icon('close')+'</button>'
+  toast.onclick=()=>toast.remove()
+  document.body.append(toast)
+  setTimeout(()=>toast.remove(),9000)
+ }
+}
+function tick(){
+ for(const q of qs)if(q.checking&&!q.pending&&elapsed(q)>=q.duration)finish(q)
+ paintTime()
+}
+function paintTime(){
+ document.querySelectorAll("[data-eta]").forEach(el=>{const q=get(el.dataset.eta);const text=q.checking?eta(q):q.time;if(el.textContent!==text)el.textContent=text})
+ const [p,id]=route(),q=get(id),card=$('.waiting')
+ if(!card||!q?.checking)return
+ if(Number(card.dataset.stage)!==stage(q)||card.dataset.long!==String(q.duration-elapsed(q)>60)){
+  const temp=document.createElement('template');temp.innerHTML=waiting(q);card.replaceWith(temp.content.firstElementChild)
+ }
+ const t=elapsed(q)
+ $('#elapsed').textContent='受付から '+(t>=60?Math.floor(t/60)+'分 ':'')+t%60+'秒 経過'
+ if(!q.pending)$('#eta').textContent=(q.mode===2?'自動調査 ':'')+eta(q)
+}
+setInterval(tick,500)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})
+
+const done=(title,desc)=>[title,desc,[]]
+const blocked=done('開発者による確認が必要です','確認した内容と元の質問をまとめて送れます。手順を説明し直す必要はありません。')
+const invoice=[
+ ['請求書の状態を確認する','販売管理の「請求書一覧」で対象の請求書を開き、「状態」欄を確認してください。',[['未確定と表示される',1],['確定済みと表示される',2],['請求書が見つからない',3]]],
+ ['売上の確定状況を確認する','「売上管理」で対象月を開き、確定日が空欄かどうかを確認してください。',[['確定日が空欄',4],['確定日が入っている',2]]],
+ ['再発行メニューを確認する','請求書の詳細画面で「その他」を開き、「再発行」の表示を確認してください。',[['再発行を選択できた',5],['メニューがない・押せない',6]]],
+ ['検索条件を確認する','対象月と取引先を確認し、「発行済みのみ」のチェックを外して再検索してください。',[['確定済みの請求書が見つかった',2],['未確定の請求書が見つかった',4],['表示されない',6]]],
+ done('売上担当者に確定状況を確認する','未確定の売上は再発行の対象外です。担当者に対象月の売上が確定済みか確認してください。'),
+ done('プレビューを確認する','対象月と取引先が合っていれば「再発行」を選びます。内容が異なる場合は処理を中止してください。'),
+ blocked
+]
+const csv=[
+ ['プレビューの表示を確認する','元のファイルは変更せず、「一括取込」でプレビューを開いてください。',[['文字が化けている',1],['列がずれている',2],['ファイルを開けない',4]]],
+ ['文字コードを切り替える','プレビューの文字コードを「UTF-8」に切り替えます。既にUTF-8の場合は「Shift_JIS」を試してください。',[['正しく表示された',3],['まだ文字化けしている',4]]],
+ ['区切り文字を確認する','区切り文字を「カンマ」に変更し、見出しとデータの位置を確認します。',[['列がそろった',3],['まだずれている',4]]],
+ done('取り込み前の確認','プレビューで商品名や金額が元のファイルと一致していることを確認してください。'),blocked
+]
+const other=[
+ ['どの段階で困っていますか？','今の画面に最も近いものを選んでください。',[['目的の画面が見つからない',1],['ボタンが押せない',2],['エラーが表示される',3],['どれにも当てはまらない',4]]],
+ done('メニューから探す','メニューの検索欄に、操作したい機能の名前を入力してください。見つからない場合は担当者に確認を依頼できます。'),
+ ['入力欄を確認する','必須項目の未入力や、日付・数値の形式に関する注意が表示されていませんか？',[['入力を直したら押せた',5],['注意がない・直しても押せない',4]]],
+ ['エラーの内容を確認する','表示されているメッセージに近いものを選んでください。',[['入力形式が違う',2],['権限がない・その他のエラー',4]]],
+ blocked,done('入力内容を確認する','変更した内容が正しいことを確認して、操作を続けてください。')
+]
+function tree(q){
+ if(q.g===0)return invoice
+ if(q.g===1)return csv
+ const g=guides[q.g]
+ if(!g)return other
+ return [[g[0],g[2],[['画面を開けた',1],['画面が見つからない',3]]],
+ ['操作項目を確認する',g[3],[['ここまでできた',2],['この操作ができない',3]]],done('最後の確認',g[4]),blocked]
+}
+function estimate(nodes,n){
+ const next=nodes[n][2]
+ if(!next.length)return [1,1]
+ const lengths=next.map(([,i])=>estimate(nodes,i))
+ return [1+Math.min(...lengths.map(a=>a[0])),1+Math.max(...lengths.map(a=>a[1]))]
+}
+const original=q=>`<div class="pre">${esc(q.body)}</div>${files(q.files)}`
+const trail=q=>q.steps.length?'<ol>'+q.steps.map(([n,label])=>'<li>'+tree(q)[n][0]+' → '+label+'</li>').join('')+'</ol>':'未実施'
+const update=(id,values)=>{Object.assign(get(id),values);render()}
+function focusStep(){const h=$('#current');if(h){h.focus({preventScroll:true});if(h.getBoundingClientRect().top>innerHeight*.47)h.scrollIntoView({block:'center'})}}
+function advance(id,i){
+ const q=get(id),n=q.node||0,[label,next]=tree(q)[n][2][i]
+ q.steps.push([n,label]);update(id,{node:next});focusStep()
+}
+function rewind(id,i){const q=get(id),node=q.steps[i][0];q.steps.length=i;update(id,{node});focusStep()}
+function progress(q){
+ const nodes=tree(q),[min,max]=estimate(nodes,q.node||0)
+ const remaining=max===1?'最後のステップ':'あと '+(min===max?min-1:(min-1)+'〜'+(max-1))+' ステップ'
+ return `<div class="between"><h2>解決の手順</h2><span class="count">${remaining}</span></div>
+ <div class="history">${q.steps.map(([n,label],i)=>`<div class="past"><span class="tick">${icon('check',14)}</span><div><small>${nodes[n][0]}</small><br><b>${label}</b></div><button class="link" onclick="rewind(${q.id},${i})">変更</button></div>`).join('')}
+ <h3 id="current" tabindex="-1"><span>${q.steps.length+1}</span>${nodes[q.node||0][0]}</h3></div>`
+}
+function action(q){
+ const id=q.id,node=tree(q)[q.node||0],[title,desc,choices]=node,reply=q.answer||q.advice
+ if(q.checking)return waiting(q)
+ if(q.s===3)return `<div class="notice between">解決済み　${q.answer?'開発者の回答':'解決手順'}${q.mine?`<button class="link" onclick="update(${id},{s:2})">再開する</button>`:''}</div><p class="pre">${esc(reply||desc)}</p>`
+ if(q.s<2)return `<div class="notice">${q.sent?'開発者に確認を依頼しました。試した手順も共有されています。':'担当者が確認中です。'}</div>${original(q)}`
+ const handoff=`<button class="${node===blocked&&!reply?'primary':choices.length&&!reply?'muted':'secondary'}" onclick="update(${id},{sent:true,s:1})">${node===blocked&&!reply?'確認内容を開発者に送る':'開発者に引き継ぐ'}</button>`
+ return `<article class="panel stack">
+ ${reply?`<h2>${q.answer?'開発担当からの回答':'解決の手順'}</h2><p class="pre">${esc(reply)}</p>`:`${progress(q)}<p>${desc}</p><div class="choices">${choices.map(([label],i)=>`<button class="option" onclick="advance(${id},${i})">${label}${icon('right')}</button>`).join('')}</div>`}
+ ${q.mine?`<div class="between rule"><button class="${!reply&&(choices.length||node===blocked)?'link':'primary'}" onclick="update(${id},{s:3})">${icon('check')}解決しました</button>${handoff}</div>`:''}</article>`
+}
+function detail(q){return `<div class="narrow stack"><div class="between">${btn(q.mine?'mine':'home',icon('left')+(q.mine?'自分の質問':'ホーム'),'back')}${badge(q)}</div><h1>${esc(q.title)}</h1><small>${meta(q)}　${q.time}　${q.private?'本人と開発者のみ':'公開'}</small>${action(q)}${q.s>=2||q.checking?`<details class="rule"><summary>元の質問　添付 ${q.files.length} 件</summary>${original(q)}</details>`:''}${q.steps.length&&(q.s!==2||q.answer||q.advice)?`<details class="rule"><summary>これまでの確認内容（${q.steps.length}）</summary>${trail(q)}</details>`:''}</div>`}
+function dev(){let groups=[qs.filter(q=>q.s<2),qs.filter(q=>q.pending),qs.filter(q=>q.sent&&q.s===1),qs];return `<div class="stack"><div class="between"><h1>問い合わせ対応</h1>${btn('home','利用者画面へ','secondary')}</div><section><div class="actions">${['対応待ち','承認待ち','引き継ぎ','すべて'].map((s,i)=>`<button class="${devTab===i?'primary':'secondary'}" onclick="devTab=${i};render()">${s}　${groups[i].length}</button>`).join('')}</div>${rows(groups[devTab],true)}</section></div>`}
+function review(q){let i=q.id,g=guides[q.g],suggest=g?g.slice(2).join('\n'):'情報が不足しています。操作した画面と発生時の状況をまとめて確認してください。'
+return `<div class="narrow stack"><div class="between">${btn('dev',icon('left')+'対応一覧','back')}${btn('q/'+i,'利用者表示を確認','link')}</div><h1>${esc(q.title)}</h1><div class="actions">${badge(q)} ${meta(q)}　${q.time}</div>${original(q)}
+<section class="tech stack"><h2>一次調査 <small>サンプル</small></h2><div><b>質問者が確認したこと</b>${trail(q)}</div><div><b>次に確認すること</b><p>${q.g===0?'対象月の確定状態と再発行権限を確認。権限不足は未確認。':g?'該当ガイドと利用者の画面で操作手順に差がないか確認。':suggest}</p></div>${g?btn('guide/'+q.g,'関連ガイド　'+g[0],'link'):''}</section>
+${q.s!==3&&(!q.checking||q.pending)?`<label>回答案<textarea id="answer">${esc(q.reply??q.answer??(g?suggest:''))}</textarea></label><div class="actions">${q.pending&&g?`<button class="primary" onclick="publish(${i},true)">案内を承認して公開</button>`:''}<button class="secondary" onclick="publish(${i},false)">正式回答を投稿</button></div>`:q.checking?'案内を準備しています。':'<p>解決済み</p>'}</div>`}
+function publish(i,approve){let v=$('#answer').value.trim();if(!v){$('#answer').focus();return}Object.assign(get(i),{checking:false,s:2,approved:approve,pending:false,sent:false,answer:approve?'':v,advice:approve?v:''});go('q/'+i)}
+function render(){
+let [p,id]=route();p=p||'home';let q=get(id),devMode=['dev','review'].includes(p)
+$('header').innerHTML=`<div class="wrap row">${btn('home',logo,'logo')}${devMode?'<strong>開発者ワークスペース</strong>':`<nav>${[['home','ホーム'],['mine','自分の質問'],['guides','操作ガイド']].map(([k,t])=>btn(k,t,k===p?'active':'')).join('')}</nav>`}<div class="row end">${devMode?btn('home','利用者画面','secondary'):`<button class="primary" onclick="startDraft()">${icon('plus')}質問する</button>`}</div></div>`
+const home={A:VariantA,B:VariantB,C:VariantC}[variant]
+$('main').innerHTML=({home,mine:()=>`<section class="narrow"><div class="between"><h1>自分の質問</h1>${tabs()}</div>${rows(filtered(personal()))}</section>`,guides:()=>'<div class="narrow stack"><h1>操作ガイド</h1>'+search()+'<section>'+links([0,1,2,3,4])+'</section></div>',guide:()=>guides[id]?guide(Number(id)):home(),q:()=>q?detail(q):home(),review:()=>q?review(q):dev(),dev,search:()=>results(decodeURIComponent(id||'')),new:compose}[p]||home)()
+if(p==='new'){related();refreshFiles();$('#body').oninvalid=()=>{}}
+if($('#answer'))$('#answer').oninput=e=>q.reply=e.target.value
+bar();demoControls();paintTime()
+}
+window.onhashchange=()=>{filter=0;render();window.scrollTo(0,0)}
+render()
+</script>
+</html>
