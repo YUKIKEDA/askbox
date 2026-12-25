@@ -19,6 +19,7 @@
     metadata: string;
     warning: string;
   };
+  let repository = $state("");
   let sources = $state<Source[]>([]),
     message = $state(""),
     index = $state(-1),
@@ -113,9 +114,32 @@
       <button disabled={busy || index < 0}>内容を確認して作成</button>
     </form>
   </details>
-{:else if !id && sources.length}
+{:else if !id && (admin || sources.length)}
   <details class="panel">
     <summary>調査対象の同期</summary>
+    {#if admin}
+      <form
+        onsubmit={async (e) => {
+          e.preventDefault();
+          try {
+            await api("repositories", { repository });
+            repository = "";
+            message = "追加しました。調査対象に登録すると同期を開始します。";
+            await load();
+          } catch (err) {
+            message = String(err);
+          }
+        }}
+      >
+        <label>
+          許可されたGitHub組織のリポジトリ<input
+            required
+            placeholder="組織名/リポジトリ名"
+            bind:value={repository}
+          />
+        </label><button>候補に追加</button>
+      </form>
+    {/if}
     {#each sources as s, i}
       {#if s.name}
         <h3>{s.name}　{s.repository}</h3>

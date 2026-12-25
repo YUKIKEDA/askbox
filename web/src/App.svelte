@@ -13,6 +13,7 @@
           .includes(query.toLowerCase()),
     ),
   );
+  import Preview from "./Preview.svelte";
   import Operations from "./Operations.svelte";
   import Sources from "./Sources.svelte";
   import Workflow from "./Workflow.svelte";
@@ -38,7 +39,7 @@
     public: boolean;
     solved: boolean;
     answers: Answer[];
-    files: { id: string; name: string; size: number; type: string }[];
+    files: { shared?: boolean; id: string; name: string; size: number; type: string }[];
   };
   type Account = {
     inbox?: Record<number, string[]>;
@@ -179,6 +180,7 @@
       clearTimeout(timer);
     };
   });
+  let sharedFiles = $state<boolean[]>([]);
   let attachments = $state<File[]>([]);
   function attach(files: FileList | null | undefined) {
     if (!files?.length) return;
@@ -195,7 +197,10 @@
     form.set("department", department);
     form.set("body", body);
     form.set("public", String(shared));
-    for (const file of attachments) form.append("files", file);
+    attachments.forEach((file, i) => {
+      form.append("files", file);
+      if (shared && sharedFiles[i] && account?.policy?.shareFiles) form.set("share_" + i, "true");
+    });
     void send("questions", form);
   }
   async function api(path: string, data?: object) {
@@ -301,6 +306,7 @@
       }
       if (path === "questions") {
         attachments = [];
+        sharedFiles = [];
         body = "";
         shared = false;
         next = "q/" + result.id;
@@ -482,14 +488,20 @@
             }}
           />
           <small>
-            画像の貼り付けや、本文欄へのドロップもできます。添付は本人と開発者だけに表示されます。
+            画像の貼り付けや、本文欄へのドロップもできます。添付は初期設定では本人と開発者だけに表示されます。
           </small>
         </label>
         {#each attachments as file, i}
+          {#if ["image/png", "image/jpeg", "image/webp"].includes(file.type)}
+            <Preview {file} name={file.name} />
+          {/if}
           <div class="actions">
             {file.name}（{Math.ceil(file.size / 1024)} KB）<button
               type="button"
-              onclick={() => attachments.splice(i, 1)}
+              onclick={() => {
+                attachments.splice(i, 1);
+                sharedFiles.splice(i, 1);
+              }}
             >
               外す
             </button>
@@ -499,6 +511,14 @@
           <label class="check">
             <input type="checkbox" bind:checked={shared} />全利用者に公開する
           </label>
+        {/if}
+        {#if shared && account?.policy?.shareFiles}
+          {#each attachments as file, i}
+            <label class="check">
+              <input type="checkbox" bind:checked={sharedFiles[i]} />{file.name}
+              を全利用者に公開する
+            </label>
+          {/each}
         {/if}
         <small>
           {shared
@@ -701,7 +721,16 @@
         <article>
           {#if q.solved && account?.name}
             {#key q.id}
-              <GuideView source={q.id} flow={q.guidance?.flow} developer {send} {busy} />
+              <GuideView
+                {api}
+                admin={!!account?.admin}
+                library={guides}
+                source={q.id}
+                flow={q.guidance?.flow}
+                developer
+                {send}
+                {busy}
+              />
             {/key}
           {/if}
           <h2>質問内容</h2>
@@ -736,15 +765,11 @@
             </details>
           {/if}
           {#each q.files as f}
+            {#if f.type.startsWith("image/")}
+              <Preview url={"/api/files/" + f.id} name={f.name} />
+            {/if}
             <a class="side" href={"/api/files/" + f.id} download={f.name}>
-              {#if f.type.startsWith("image/")}
-                <img
-                  src={"/api/files/" + f.id}
-                  alt={f.name}
-                  style="max-width:100%;max-height:240px"
-                />
-              {/if}
-              {f.name}（{Math.ceil(f.size / 1024)} KB）
+              {f.shared ? "公開添付　" : ""} {f.name}（{Math.ceil(f.size / 1024)} KB）
             </a>
           {/each}
         </article>

@@ -11,6 +11,9 @@ import (
 )
 
 type Source struct {
+	Pages int `yaml:"metadata_pages"`
+	Pulls int `yaml:"pull_details"`
+
 	Folder          bool   `yaml:"folder"`
 	Optional        bool   `yaml:"optional"`
 	Repository      string `yaml:"repository"`

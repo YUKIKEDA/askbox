@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/YUKIKEDA/askbox/internal/investigation"
@@ -12,6 +13,9 @@ import (
 )
 
 type report struct {
+	System string               `json:"system,omitempty"`
+	Calls  []investigation.Call `json:"calls,omitempty"`
+
 	Version  int                    `json:"version"`
 	Model    string                 `json:"model,omitempty"`
 	Millis   int64                  `json:"millis"`
@@ -25,7 +29,11 @@ type report struct {
 }
 
 func (a *api) runJob(parent context.Context, j store.Job, ai investigation.AI) error {
-	ctx, cancel := context.WithTimeout(parent, 5*time.Minute)
+	duration, rounds := 5*time.Minute, 2
+	if j.Detailed {
+		duration, rounds = 20*time.Minute, 4
+	}
+	ctx, cancel := context.WithTimeout(parent, duration)
 	defer cancel()
 	// Stop in-flight tools after cancellation, reassignment of a lease, edit, or deletion.
 	done := make(chan struct{})
@@ -52,11 +60,13 @@ func (a *api) runJob(parent context.Context, j store.Job, ai investigation.AI) e
 	if err := a.db.QueryRow("SELECT body,name,department FROM questions WHERE id=?", j.Question).Scan(&body, &name, &department); err != nil {
 		return err
 	}
-	if used, err := a.db.Reuse(j, body); used || err != nil {
-		return err
-	}
-	if used, err := a.db.Automatic(j, body); used || err != nil {
-		return err
+	if !j.Detailed {
+		if used, err := a.db.Reuse(j, body); used || err != nil {
+			return err
+		}
+		if used, err := a.db.Automatic(j, body); used || err != nil {
+			return err
+		}
 	}
 	settings, e := a.db.Settings()
 	if e != nil {
@@ -67,6 +77,12 @@ func (a *api) runJob(parent context.Context, j store.Job, ai investigation.AI) e
 	}
 	expanded := a.db.Expand(body)
 	r := report{Version: 1}
+	for _, limit := range settings.Limits {
+		if strings.Contains(strings.ToLower(body), strings.ToLower(limit.Keyword)) {
+			r.System = limit.Keyword
+			break
+		}
+	}
 	var err error
 	r.Related, err = a.db.Related(expanded, j.Question)
 	if err != nil {
@@ -81,7 +97,7 @@ func (a *api) runJob(parent context.Context, j store.Job, ai investigation.AI) e
 		return err
 	}
 	terms := investigation.Keywords(expanded + " " + j.Instruction + " " + r.Extracts)
-	for i, src := range a.sources {
+	for i, src := range a.sourceList() {
 		if !a.enabled(i) {
 			continue
 		}
@@ -97,7 +113,11 @@ func (a *api) runJob(parent context.Context, j store.Job, ai investigation.AI) e
 	}
 
 	if ai.Provider != "" && ai.Provider != "off" && ai.AllowQuestion {
-		if !a.db.Progress(j, "回答案を作成") {
+		stage := "回答案を作成"
+		if ai.Search != nil && ai.Search.AllowQuestion && ai.AllowCode && ai.Search.Provider != "" && ai.Search.Provider != "off" {
+			stage = "追加調査の要否を確認"
+		}
+		if !a.db.Progress(j, stage) {
 			return store.ErrConflict
 		}
 		a.broadcast()
@@ -109,7 +129,38 @@ func (a *api) runJob(parent context.Context, j store.Job, ai investigation.AI) e
 		ai.Redact = []string{name, department}
 		var usage investigation.Usage
 		ai.Usage = &usage
-		r.Draft, err = ai.Generate(ctx, body, j.Instruction, r.Extracts, r.Code)
+		if ai.Search != nil && ai.Search.AllowQuestion && ai.AllowCode && ai.Search.Provider != "off" {
+			if _, err = a.db.Exec("INSERT INTO audit(question,actor,action,created) VALUES(?,?,?,?)", j.Question, "Askbox", "ai.search "+ai.Search.Provider, time.Now().UTC().Format(time.RFC3339)); err != nil {
+				return err
+			}
+		}
+		instruction := j.Instruction
+		if labels := settings.DisplayLabels(body); len(labels) > 0 && !j.Detailed && instruction == "" {
+			instruction = "該当する表示確認を根拠から特定できる場合のみ、最初の手順のtitleに候補の一つを正確に記載。判断できなければunknownに理由を記載。候補 " + strings.Join(labels, " / ")
+		}
+		r.Draft, err = ai.Research(ctx, body, instruction, r.Extracts, r.Code, rounds, func(words []string) []investigation.Report {
+			if !a.db.Progress(j, "追加の根拠を検索") {
+				cancel()
+				return nil
+			}
+			a.broadcast()
+			var extra []investigation.Report
+			for i, src := range a.sourceList() {
+				if a.enabled(i) && ctx.Err() == nil {
+					hit := src.Search(ctx, words)
+					if len(hit.Hits)+len(hit.History) > 0 {
+						extra = append(extra, hit)
+					}
+				}
+			}
+			if !a.db.Progress(j, "根拠を確認して回答案を作成") {
+				cancel()
+				return nil
+			}
+			a.broadcast()
+			r.Code = append(r.Code, extra...)
+			return extra
+		}, func(c investigation.Call) { r.Calls = append(r.Calls, c) })
 		if usage.Input > 0 || usage.Output > 0 {
 			r.Usage = &usage
 		}

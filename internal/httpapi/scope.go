@@ -17,7 +17,7 @@ func (a *api) allowed(name string, id int64) bool {
 		return true
 	}
 	var n int
-	return a.db.QueryRow("SELECT 1 FROM assignments WHERE question=? AND developer=?", id, name).Scan(&n) == nil
+	return a.db.QueryRow("SELECT 1 FROM scoped WHERE question=? AND developer=?", id, name).Scan(&n) == nil
 }
 func (a *api) assign(w http.ResponseWriter, r *http.Request) {
 	name := a.user(r)

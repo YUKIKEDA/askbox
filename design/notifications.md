@@ -37,3 +37,19 @@ Microsoftの[SharePointからTeamsへの例](https://learn.microsoft.com/en-us/p
 LAN内HTTPだけで宛先も未登録なら、質問者がタブを閉じた後の個別通知は未達。開発者チームへの投稿で代替済みとは扱わない。組織が許可した場合は汎用Webhookも使える。[Outlookコネクタ](https://learn.microsoft.com/en-us/connectors/office365/)を組織側で利用できる場合に限り、任意メール経路を検討する。宛先の取得・保存・削除と外部送信の許可を先に確認する。
 
 同期利用の見込みはあるが、実際の同期、フロー作成権限、Teams宛先、DLP、遅延、重複は未検証。手順書・スキーマ・可能なら配布可能なフローテンプレートを製品に含める。
+
+## OneDrive連携の試験用テンプレート
+
+[フロー定義](examples/teams-flow.json)では専用フォルダに新規作成されたJSONだけを検証し、Teams投稿成功後にイベントIDだけを含む同名の `.ack` を書き戻す。Askboxが約1分ごとに照合する。同期フォルダに書き込める人は成功報告を作れるため、宛先と権限を限定する。成功報告は既読を意味しない。投稿後に書き戻しが失敗すると結果不明になる。
+
+接続情報を確保するため、導入先でOneDrive for BusinessとTeamsを接続した使い捨ての**単一フロー**を非ソリューションZIPとしてエクスポートする。元の業務フローを上書きしない。次のコマンドで定義を差し替えた別ZIPを作る。
+
+```powershell
+python scripts/teams-flow.py --base template.zip --output askbox-flow.zip --folder-id FOLDER --folder-path /Askbox --team-id TEAM --channel-id CHANNEL --askbox-url https://askbox.example.invalid
+```
+
+新規としてインポートし、接続、保存先、JSONのファイル名ヘッダー、宛先、実際の権限を点検する。OneDrive内での移動では新規作成が検知されない場合がある。同期経路、重複投稿、再処理、遅延を実データ導入前にテストする。テナントでのインポートは未検証。SharePointの場合はその環境でトリガーと書き戻しを置き換える。
+
+[OneDrive for Business コネクタ](https://learn.microsoft.com/en-us/connectors/onedriveforbusiness/)と[Teams コネクタ](https://learn.microsoft.com/en-us/connectors/teams/)のパラメーターを参照。
+
+別プロセスで `scripts/monitor.ps1 -Origin http://127.0.0.1:8080 -Directory <監視専用フォルダ>` を実行すると、HTTPとDBの応答状態が変わるたびに askbox-health.json を更新する。監視先はイベント出力先と分ける。ホスト停止も監視する場合は別のPCで実行する。

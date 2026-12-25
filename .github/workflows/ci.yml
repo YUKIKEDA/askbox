@@ -21,6 +21,7 @@ jobs:
       - uses: golangci/golangci-lint-action@v8
         with:
           version: latest
+      - run: python scripts/test-teams-flow.py
       - run: go test -race -cover ./...
       - if: runner.os == 'Windows'
         run: ./scripts/build.ps1 -E2E

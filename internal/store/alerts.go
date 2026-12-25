@@ -6,6 +6,7 @@ import (
 )
 
 const alertSchema = `
+CREATE TABLE IF NOT EXISTS external_ack(event TEXT PRIMARY KEY REFERENCES events ON DELETE CASCADE,confirmed TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS output_failures(event TEXT PRIMARY KEY REFERENCES events ON DELETE CASCADE,attempts INTEGER,last TEXT);
 CREATE INDEX IF NOT EXISTS by_event_question ON events(question,kind,created);
 `

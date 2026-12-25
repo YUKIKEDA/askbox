@@ -58,6 +58,7 @@ func TestTLSRestart(t *testing.T) {
 			cancel()
 			t.Fatal(e)
 		}
+		_, _ = io.Copy(io.Discard, response.Body)
 		_ = response.Body.Close()
 		if pass == 0 {
 			cookies := response.Cookies()
@@ -75,6 +76,7 @@ func TestTLSRestart(t *testing.T) {
 		}
 		raw, _ := io.ReadAll(response.Body)
 		_ = response.Body.Close()
+		cli.CloseIdleConnections()
 		cancel()
 		if e = <-done; e != nil {
 			t.Fatal(e)

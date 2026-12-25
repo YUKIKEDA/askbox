@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -50,7 +51,7 @@ func (a *api) readQuestion(w http.ResponseWriter, r *http.Request) (store.Questi
 			fail(w, err)
 			return q, false
 		}
-		for _, part := range r.MultipartForm.File["files"] {
+		for index, part := range r.MultipartForm.File["files"] {
 			f, err := saveFile(a.db.Dir, part)
 			if err != nil {
 				if errors.Is(err, errFormat) {
@@ -60,6 +61,7 @@ func (a *api) readQuestion(w http.ResponseWriter, r *http.Request) (store.Questi
 				}
 				return q, false
 			}
+			f.Shared = in.Public && r.PostForm.Get("share_"+strconv.Itoa(index)) == "true"
 			q.Files = append(q.Files, f)
 		}
 	}
@@ -169,8 +171,16 @@ func (a *api) download(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var name, kind string
-	err := a.db.QueryRow(`SELECT a.name,a.type FROM attachments a JOIN grants g ON a.question=g.question WHERE a.id=? AND (g.owner=? OR ?)`, id, store.Hash(cookie(r, "owner")), a.user(r) != "").Scan(&name, &kind)
+	var qid int64
+	err := a.db.QueryRow(`SELECT a.name,a.type,a.question FROM attachments a JOIN grants g ON a.question=g.question WHERE a.id=? AND (g.owner=? OR ? OR a.id IN(SELECT file FROM public_files))`, id, store.Hash(cookie(r, "owner")), a.user(r) != "").Scan(&name, &kind, &qid)
 	if err != nil {
+		fail(w, err)
+		return
+	}
+	if user == "" {
+		user = "一般利用者"
+	}
+	if _, err = a.db.Exec("INSERT INTO audit(question,actor,action,created) VALUES(?,?,?,strftime('%Y-%m-%dT%H:%M:%SZ','now'))", qid, user, "attachment.read"); err != nil {
 		fail(w, err)
 		return
 	}

@@ -29,12 +29,13 @@ func (s Source) record(warning string) {
 }
 func (s Source) pullDetails(ctx context.Context, n int) ([]document, error) {
 	prefix := "pulls/" + strconv.Itoa(n)
-	var files []struct{ Filename, Patch string }
-	if err := s.request(ctx, prefix+"/files?per_page=100", nil, &files); err != nil {
+	type patch struct{ Filename, Patch string }
+	files, err := pages[patch](ctx, s, prefix+"/files")
+	if err != nil {
 		return nil, err
 	}
-	var reviews []document
-	if err := s.request(ctx, prefix+"/reviews?per_page=100", nil, &reviews); err != nil {
+	reviews, err := pages[document](ctx, s, prefix+"/reviews")
+	if err != nil {
 		return nil, err
 	}
 	for i := range reviews {
@@ -53,7 +54,7 @@ func (s Source) collect(ctx context.Context) ([]document, error) {
 	var pulls []int
 	budget := 16 << 20
 	for _, path := range []string{"issues?state=all&sort=updated&direction=desc", "issues/comments?sort=updated&direction=desc", "pulls/comments?sort=updated&direction=desc", "releases?"} {
-		for page := 1; page <= 3; page++ {
+		for page := 1; page <= s.pageLimit(); page++ {
 			var list []document
 			query := path + "&per_page=100&page=" + strconv.Itoa(page)
 			if path == "releases?" {
@@ -63,7 +64,7 @@ func (s Source) collect(ctx context.Context) ([]document, error) {
 				return nil, err
 			}
 			for _, doc := range list {
-				if doc.Pull != nil && doc.Number > 0 && len(pulls) < 5 {
+				if doc.Pull != nil && doc.Number > 0 && len(pulls) < s.pullLimit() {
 					pulls = append(pulls, doc.Number)
 				}
 				budget -= len(doc.Body) + len(doc.Title) + len(doc.Name) + len(doc.URL)
@@ -91,4 +92,31 @@ func (s Source) collect(ctx context.Context) ([]document, error) {
 		}
 	}
 	return all, nil
+}
+
+func (s Source) pageLimit() int {
+	if s.Pages <= 0 {
+		return 3
+	}
+	return min(s.Pages, 30)
+}
+func (s Source) pullLimit() int {
+	if s.Pulls <= 0 {
+		return 5
+	}
+	return min(s.Pulls, 100)
+}
+func pages[T any](ctx context.Context, s Source, path string) ([]T, error) {
+	var out []T
+	for page := 1; page <= s.pageLimit(); page++ {
+		var values []T
+		if err := s.request(ctx, path+"?per_page=100&page="+strconv.Itoa(page), nil, &values); err != nil {
+			return nil, err
+		}
+		out = append(out, values...)
+		if len(values) < 100 {
+			break
+		}
+	}
+	return out, nil
 }

@@ -26,6 +26,10 @@ func TestPullEvidenceAndRestart(t *testing.T) {
 			}
 			_, _ = io.WriteString(w, `[{"number":19,"pull_request":{},"body":"仕入"}]`)
 		case "pulls/19/files":
+			if r.URL.Query().Get("page") != "2" {
+				_, _ = fmt.Fprintf(w, "[%s{}]", strings.Repeat("{},", 99))
+				return
+			}
 			_, _ = io.WriteString(w, `[{"filename":"calc.go","patch":"+ quantity = 0 // E820"}]`)
 		case "pulls/19/reviews":
 			_, _ = io.WriteString(w, `[{"body":"修正対象 E820"}]`)

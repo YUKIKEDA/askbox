@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS jobs(
  instruction TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'queued',stage TEXT NOT NULL DEFAULT '',
  lease TEXT NOT NULL DEFAULT '',deadline INTEGER NOT NULL DEFAULT 0,created TEXT NOT NULL,
  report TEXT NOT NULL DEFAULT '{}',attempts INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS detailed(job INTEGER PRIMARY KEY REFERENCES jobs ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS verdict(job INTEGER PRIMARY KEY REFERENCES jobs ON DELETE CASCADE, result TEXT NOT NULL,reason TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS jobs_question ON jobs(question,id);
 CREATE UNIQUE INDEX IF NOT EXISTS pending_job ON jobs(question) WHERE status IN ('queued','running');
 CREATE TABLE IF NOT EXISTS guidance(
@@ -31,6 +33,8 @@ CREATE TABLE IF NOT EXISTS glossary(term TEXT PRIMARY KEY,meaning TEXT NOT NULL)
 `
 
 type Job struct {
+	Detailed    bool            `json:"detailed,omitempty"`
+	Estimate    int             `json:"estimate,omitempty"`
 	ID          int64           `json:"id"`
 	Question    int64           `json:"question"`
 	Lease       string          `json:"-"`
@@ -93,9 +97,9 @@ func (d DB) Claim() (Job, error) {
 	if err != nil {
 		return j, err
 	}
-	err = d.QueryRow(`UPDATE jobs SET status='running',stage='過去の質問を検索',attempts=attempts+1,lease=?,deadline=?
+	err = d.QueryRow(`UPDATE jobs SET status='running',stage='過去の質問を検索',attempts=attempts+1,lease=?,deadline=?+900*(id IN (SELECT job FROM detailed))
  WHERE id=(SELECT id FROM jobs WHERE status='queued' OR (status='running' AND deadline<=?) ORDER BY EXISTS(SELECT 1 FROM assignments WHERE question=jobs.question) DESC,id LIMIT 1)
- RETURNING id,question,instruction,created`, j.Lease, t+330, t).Scan(&j.ID, &j.Question, &j.Instruction, &j.Created)
+ RETURNING id,question,instruction,created,id IN (SELECT job FROM detailed)`, j.Lease, t+330, t).Scan(&j.ID, &j.Question, &j.Instruction, &j.Created, &j.Detailed)
 	return j, err
 }
 func (d DB) Progress(j Job, stage string) bool {
@@ -124,13 +128,22 @@ func (d DB) Finish(j Job, report any, failed bool) error {
 		if n, _ := r.RowsAffected(); n != 1 {
 			return ErrConflict
 		}
+		if !failed {
+			if used, e := publishCheck(tx, j, raw); used || e != nil {
+				return e
+			}
+		}
 		return event(tx, j.Question, "investigation."+state)
 	})
 }
 func (d DB) Jobs(id int64, dev bool) ([]Job, error) {
-	query := "SELECT id,question,status,stage,created,instruction,report FROM jobs WHERE question=? ORDER BY id DESC LIMIT 10"
+	var estimate int
 	if !dev {
-		query = "SELECT id,question,status,stage,created,'','{}' FROM jobs WHERE question=? ORDER BY id DESC LIMIT 1"
+		_ = d.QueryRow(`SELECT CASE WHEN count(*)>=5 THEN max(1,cast(avg(ms)/1000 as integer)) ELSE 0 END FROM (SELECT json_extract(report,'$.millis') ms FROM jobs WHERE status IN ('approve','review','reject') AND id NOT IN (SELECT job FROM detailed) AND json_extract(report,'$.millis')>0 ORDER BY id DESC LIMIT 50)`).Scan(&estimate)
+	}
+	query := "SELECT id,question,status,stage,created,id IN (SELECT job FROM detailed),instruction,report FROM jobs WHERE question=? ORDER BY id DESC LIMIT 10"
+	if !dev {
+		query = "SELECT id,question,status,stage,created,id IN (SELECT job FROM detailed),'','{}' FROM jobs WHERE question=? ORDER BY id DESC LIMIT 1"
 	}
 	rows, err := d.Query(query, id)
 	if err != nil {
@@ -141,11 +154,14 @@ func (d DB) Jobs(id int64, dev bool) ([]Job, error) {
 	for rows.Next() {
 		var j Job
 		var raw string
-		if err = rows.Scan(&j.ID, &j.Question, &j.Status, &j.Stage, &j.Created, &j.Instruction, &raw); err != nil {
+		if err = rows.Scan(&j.ID, &j.Question, &j.Status, &j.Stage, &j.Created, &j.Detailed, &j.Instruction, &raw); err != nil {
 			return nil, err
 		}
 		if dev {
 			j.Report = json.RawMessage(raw)
+		}
+		if !j.Detailed {
+			j.Estimate = estimate
 		}
 		jobs = append(jobs, j)
 	}
@@ -153,6 +169,7 @@ func (d DB) Jobs(id int64, dev bool) ([]Job, error) {
 }
 
 type Action struct {
+	Detailed bool               `json:"detailed,omitempty"`
 	Flow     investigation.Flow `json:"flow"`
 	Revision string             `json:"revision"`
 	Path     []int              `json:"path"`
@@ -177,6 +194,9 @@ func (d DB) Apply(id int64, actor, owner, action string, in Action) error {
 		switch action {
 		case "retry":
 			err = enqueue(tx, id, in.Body)
+			if err == nil && in.Detailed {
+				_, err = tx.Exec("INSERT INTO detailed SELECT id FROM jobs WHERE question=? AND status='queued'", id)
+			}
 		case "cancel":
 			_, err = tx.Exec("UPDATE jobs SET status='cancelled',stage='担当者が確認します' WHERE question=? AND status IN ('queued','running')", id)
 		case "assign":
@@ -193,6 +213,29 @@ func (d DB) Apply(id int64, actor, owner, action string, in Action) error {
 			}
 			if n, _ := r.RowsAffected(); n != 1 {
 				return ErrConflict
+			}
+			result := "reject"
+			reason := ""
+			if action == "approve" {
+				var source string
+				if e = tx.QueryRow("SELECT coalesce(json_extract(report,'$.draft.flow'),'null') FROM jobs WHERE id=?", in.Job).Scan(&source); e != nil {
+					return e
+				}
+				result = "edited"
+				var original investigation.Flow
+				if json.Unmarshal([]byte(source), &original) == nil && sameFlow(original, in.Flow) {
+					result = "unchanged"
+				}
+			} else {
+				switch in.Body {
+				case "根拠不足", "誤った手順", "対象違い", "公開不可", "その他":
+					reason = in.Body
+				default:
+					reason = "未分類"
+				}
+			}
+			if _, e = tx.Exec("INSERT INTO verdict VALUES(?,?,?)", in.Job, result, reason); e != nil {
+				return e
 			}
 			if action == "reject" {
 				break

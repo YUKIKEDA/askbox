@@ -15,7 +15,7 @@ func (a *api) sourcesAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == "GET" {
 		list := []investigation.SyncStatus{}
-		for i, s := range a.sources {
+		for i, s := range a.sourceList() {
 			status := s.Status()
 			status.Enabled = a.enabled(i)
 			if !status.Enabled {
@@ -38,11 +38,11 @@ func (a *api) sourcesAPI(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &in) {
 		return
 	}
-	if in.Index < 0 || in.Index >= len(a.sources) || !a.enabled(in.Index) {
+	if in.Index < 0 || in.Index >= len(a.sourceList()) || !a.enabled(in.Index) {
 		http.NotFound(w, r)
 		return
 	}
-	s := a.sources[in.Index]
+	s := a.sourceList()[in.Index]
 	if r.URL.Path == "/api/sync" && a.admin(user) {
 		s.Wake()
 		w.WriteHeader(204)

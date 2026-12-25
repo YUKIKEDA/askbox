@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -21,14 +22,19 @@ import (
 )
 
 type api struct {
-	Scanner  string
-	catalog  catalog
-	Channels store.Channels
-	sources  []investigation.Source
-	db       store.DB
-	output   bool
-	mu       sync.Mutex
-	subs     map[chan struct{}]bool
+	WindowsAliases   map[string]string
+	ProxySecret      string
+	Knowledge        *investigation.AI
+	proposals        chan struct{}
+	RepositoryOwners []string
+	Scanner          string
+	catalog          catalog
+	Channels         store.Channels
+	sources          []investigation.Source
+	db               store.DB
+	output           bool
+	mu               sync.Mutex
+	subs             map[chan struct{}]bool
 }
 
 type Server struct {
@@ -37,19 +43,32 @@ type Server struct {
 }
 
 func New(db store.DB, files fs.FS, output bool, sources ...investigation.Source) *Server {
-	a := &api{db: db, output: output, subs: make(map[chan struct{}]bool)}
+	a := &api{proposals: make(chan struct{}, 1), db: db, output: output, subs: make(map[chan struct{}]bool)}
 	a.sources = sources
 	m := http.NewServeMux()
 	for _, route := range []string{"GET /api/guides", "POST /api/guides", "POST /api/terms", "GET /api/terms", "POST /api/policy"} {
 		m.HandleFunc(route, a.knowledge)
 	}
+	m.HandleFunc("POST /api/proposal", a.proposal)
 	m.HandleFunc("POST /api/read", a.notifications)
 	m.HandleFunc("POST /api/push", a.notifications)
 	for _, route := range []string{"GET /api/sources", "POST /api/sync", "POST /api/issue"} {
 		m.HandleFunc(route, a.sourcesAPI)
 	}
+	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+		var n int
+		if err := db.QueryRowContext(ctx, "SELECT 1 FROM settings WHERE key='installation'").Scan(&n); err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("X-Askbox-Health", "ready")
+		w.WriteHeader(http.StatusNoContent)
+	})
 	m.HandleFunc("GET /api/operations", a.operations)
 	m.HandleFunc("POST /api/assign", a.assign)
+	m.HandleFunc("POST /api/repositories", a.addRepository)
 	m.HandleFunc("POST /api/register", a.register)
 	m.HandleFunc("POST /api/flag", a.flagGuide)
 	m.HandleFunc("GET /api/guides/{id}/history", a.history)
@@ -75,7 +94,7 @@ func New(db store.DB, files fs.FS, output bool, sources ...investigation.Source)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Cache-Control", "no-store")
 		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
 		upload := r.URL.Path == "/api/questions" && r.Header.Get("X-Askbox-Upload") == "1"
 		if r.Method == "POST" && r.Header.Get("Content-Type") != "application/json" && !upload {
 			http.Error(w, "JSONのみ送信できます", http.StatusUnsupportedMediaType)
@@ -131,6 +150,17 @@ func (a *api) user(r *http.Request) string {
 	if !local(r) && r.TLS == nil {
 		return ""
 	}
+	if r.Header.Get("X-Askbox-Windows") != "" || r.Header.Get("X-Askbox-Proxy") != "" {
+		if !local(r) || r.TLS == nil || len(a.ProxySecret) < 32 || len(r.Header.Values("X-Askbox-Windows")) != 1 || len(r.Header.Values("X-Askbox-Proxy")) != 1 || subtle.ConstantTimeCompare([]byte(a.ProxySecret), []byte(r.Header.Get("X-Askbox-Proxy"))) != 1 {
+			return ""
+		}
+		alias := a.WindowsAliases[r.Header.Get("X-Askbox-Windows")]
+		var dev string
+		if alias != "" && a.db.QueryRow("SELECT name FROM users WHERE name=? AND admin=0", alias).Scan(&dev) == nil {
+			return dev
+		}
+		return ""
+	}
 	var name string
 	err := a.db.QueryRow("SELECT name FROM sessions WHERE token=? AND expires>?", store.Hash(cookie(r, "session")), time.Now().Unix()).Scan(&name)
 	if err != nil {
@@ -168,6 +198,7 @@ func (a *api) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !a.admin(name) {
+		policy.Groups = ""
 		policy.Rules = ""
 		policy.Limits = nil
 	}
@@ -179,11 +210,11 @@ func (a *api) me(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	jsonOut(w, map[string]any{"inbox": inbox, "push": a.Channels.Key(), "policy": policy, "name": name, "admin": a.admin(name), "setup": count == 0 && local(r), "login": local(r) || r.TLS != nil, "output": a.output && name != "", "pending": pending})
+	jsonOut(w, map[string]any{"inbox": inbox, "push": a.Channels.Key(), "policy": policy, "name": name, "admin": a.admin(name), "setup": count == 0 && local(r) && r.Header.Get("X-Askbox-Proxy") == "", "login": local(r) || r.TLS != nil, "output": a.output && name != "", "pending": pending})
 }
 func (a *api) login(w http.ResponseWriter, r *http.Request) {
 	setup := r.URL.Path == "/api/setup"
-	if !local(r) && (setup || r.TLS == nil) {
+	if r.Header.Get("X-Askbox-Proxy") != "" || r.Header.Get("X-Askbox-Windows") != "" || !local(r) && (setup || r.TLS == nil) {
 		http.Error(w, "ホストPCから操作してください", http.StatusForbidden)
 		return
 	}
@@ -294,7 +325,7 @@ func (a *api) investigate(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	terms := investigation.Keywords(body)
 	reports := []investigation.Report{}
-	for i, s := range a.sources {
+	for i, s := range a.sourceList() {
 		if !a.enabled(i) {
 			continue
 		}

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"github.com/YUKIKEDA/askbox/internal/investigation"
+	"slices"
 	"strings"
 )
 
@@ -38,7 +39,7 @@ func (d DB) Automatic(j Job, body string) (bool, error) {
 	var flow investigation.Flow
 	for _, line := range strings.Split(settings.Rules, "\n") {
 		fields := strings.Split(line, "|")
-		if len(fields) < 2 || fields[0] != body {
+		if len(fields) < 2 || strings.HasPrefix(fields[0], "?") || fields[0] != body {
 			continue
 		}
 		label := fields[1]
@@ -48,9 +49,7 @@ func (d DB) Automatic(j Job, body string) (bool, error) {
 		if len(fields) == 3 && settings.AllowedLevel(body) == 4 && fields[2] != "" {
 			flow = append(flow, investigation.Node{Title: label, Text: fields[2]})
 		} else if len(fields) == 2 {
-			flow = append(flow, investigation.Node{Title: "画面の表示を確認", Text: "画面に「" + label + "」が表示されているか確認してください。", Choices: []investigation.Choice{{Label: "表示されている", Next: 1}, {Label: "見つからない・わからない", Next: 2}}},
-				investigation.Node{Title: "表示内容の確認", Text: "「" + label + "」の内容をご確認ください。"},
-				investigation.Node{Title: "表示されない場合", Text: "操作中の画面をそのままにして、開発者に引き継いでください。"})
+			flow = append(flow, displayCheck(label)...)
 		}
 	}
 	if flow.Validate() != nil {
@@ -76,4 +75,68 @@ func (d DB) Automatic(j Job, body string) (bool, error) {
 		return event(tx, j.Question, "guidance.published")
 	})
 	return used, err
+}
+
+func displayCheck(label string) investigation.Flow {
+	return investigation.Flow{investigation.Node{Title: "画面の表示を確認", Text: "画面に「" + label + "」が表示されているか確認してください。", Choices: []investigation.Choice{{Label: "表示されている", Next: 1}, {Label: "見つからない・わからない", Next: 2}}},
+		investigation.Node{Title: "表示内容の確認", Text: "「" + label + "」の内容をご確認ください。"},
+		investigation.Node{Title: "表示されない場合", Text: "操作中の画面をそのままにして、開発者に引き継いでください。"}}
+}
+
+func (s Settings) DisplayLabels(body string) []string {
+	if body == "" || s.AllowedLevel(body) < 3 {
+		return nil
+	}
+	for _, line := range strings.Split(s.Rules, "\n") {
+		fields := strings.Split(strings.TrimSpace(line), "|")
+		if fields[0] != "?"+body || len(fields) < 2 || len(fields) > 11 {
+			continue
+		}
+		for _, v := range fields[1:] {
+			if strings.TrimSpace(v) == "" || len([]rune(v)) > 60 || strings.ContainsAny(v, "<>\r\n") {
+				return nil
+			}
+		}
+		return fields[1:]
+	}
+	return nil
+}
+
+// Never publish a generated string. The model can select a display label only.
+func publishCheck(tx *sql.Tx, j Job, raw []byte) (bool, error) {
+	if j.Detailed || j.Instruction != "" {
+		return false, nil
+	}
+	var report struct {
+		Provider string
+		Draft    investigation.Draft
+	}
+	if json.Unmarshal(raw, &report) != nil || report.Provider == "" || len(report.Draft.Unknown) > 0 || report.Draft.Flow.Validate() != nil {
+		return false, nil
+	}
+	var body, policy string
+	e := tx.QueryRow(`SELECT q.body,s.value FROM questions q JOIN settings s ON s.key='policy' WHERE q.id=? AND q.solved=0
+ AND NOT EXISTS(SELECT 1 FROM attachments WHERE question=q.id) AND NOT EXISTS(SELECT 1 FROM guidance WHERE question=q.id)`, j.Question).Scan(&body, &policy)
+	if e == sql.ErrNoRows {
+		return false, nil
+	}
+	if e != nil {
+		return false, e
+	}
+	var p Settings
+	label := report.Draft.Flow[0].Title
+	if json.Unmarshal([]byte(policy), &p) != nil || !slices.Contains(p.DisplayLabels(body), label) {
+		return false, nil
+	}
+	flow, _ := json.Marshal(displayCheck(label))
+	if _, e = tx.Exec("INSERT INTO guidance(question,flow,revision,approved) VALUES(?,?,?,?)", j.Question, string(flow), j.Lease, "許可された表示確認"); e != nil {
+		return false, e
+	}
+	if _, e = tx.Exec("UPDATE jobs SET status='approve',stage='表示確認を自動案内' WHERE id=?", j.ID); e != nil {
+		return false, e
+	}
+	if e = audit(tx, j.Question, "Askbox", "auto.display"); e != nil {
+		return false, e
+	}
+	return true, event(tx, j.Question, "guidance.published")
 }

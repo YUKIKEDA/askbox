@@ -14,12 +14,18 @@
 <script lang="ts">
   let {
     guide,
+    api,
+    admin = false,
+    library = [],
     source,
     flow,
     send,
     busy,
     developer,
   }: {
+    api?: (path: string, data?: object) => Promise<any>;
+    admin?: boolean;
+    library?: Guide[];
     guide?: Guide;
     source?: number;
     flow?: Step[];
@@ -53,7 +59,44 @@
       after: current.flow[i],
     }));
   }
+  let generating = $state(false),
+    proposal = $state<{
+      title: string;
+      flow: Step[];
+      conditions?: string[];
+      term: string;
+      meaning: string;
+      related: number;
+    }>(),
+    error = $state(""),
+    target = $state<Guide>();
+  async function suggest() {
+    if (
+      !api ||
+      !source ||
+      generating ||
+      !confirm("解決事例と採択済み回答・公開手順を設定済みのナレッジ用AIに送信しますか？")
+    )
+      return;
+    generating = true;
+    error = "";
+    try {
+      proposal = await api("proposal", { id: source });
+    } catch (e) {
+      error = String(e);
+    } finally {
+      generating = false;
+    }
+  }
+  function adopt(update: boolean) {
+    if (!proposal) return;
+    target = update ? library.find((g) => g.id === proposal?.related) : undefined;
+    title = proposal.title;
+    draft = JSON.parse(JSON.stringify(proposal.flow));
+    editing = true;
+  }
   function edit() {
+    target = undefined;
     title = guide?.title ?? "";
     draft = JSON.parse(
       JSON.stringify(guide?.flow ?? flow ?? [{ title: "", text: "", choices: [] }]),
@@ -102,6 +145,33 @@
 {/if}
 {#if developer && (!guide || guide.source)}
   {#if !editing}
+    {#if source && api}
+      <button disabled={generating || busy} onclick={suggest}>
+        {generating ? "提案を作成中…" : "AIで操作ガイドを提案"}
+      </button>
+      {#if error}<p role="alert">{error}</p>{/if}
+      {#if proposal}
+        <article class="panel">
+          <h3>{proposal.title}</h3>
+          <p>適用条件　{proposal.conditions?.join(" / ") || "要確認"}</p>
+          {#if admin && proposal.term && proposal.meaning}
+            <button
+              onclick={() => {
+                if (proposal && confirm("同じ略称があれば上書きします。辞書に登録しますか？"))
+                  void send("terms", { term: proposal.term, meaning: proposal.meaning });
+              }}
+            >
+              用語候補　{proposal.term} → {proposal.meaning}
+            </button>
+          {/if}
+          <button onclick={() => adopt(false)}>新規下書きに使う</button>
+          {#each library.filter((g) => g.id === proposal?.related) as match}
+            <p><a href={"#guide/" + match.id}>{match.title}</a></p>
+            <button onclick={() => adopt(true)}>既存ガイドの改訂案を確認</button>
+          {/each}
+        </article>
+      {/if}
+    {/if}
     <button onclick={edit}>{guide ? "内容を改訂" : "解決事例から操作ガイドを作成"}</button>
     {#if guide?.source}
       <details
@@ -158,12 +228,24 @@
         e.preventDefault();
         void send(
           "guides",
-          { ...guide, title, source: guide?.source ?? source, flow: draft, retired: false },
+          {
+            ...(target ?? guide),
+            title,
+            source: source ?? guide?.source,
+            flow: draft,
+            retired: false,
+          },
           "guides",
         );
       }}
     >
       <h2>操作ガイドの公開</h2>
+      {#if target}
+        <p>「{target.title}」を改訂し、根拠をこの質問に変更します。</p>
+        {#each target.flow as previous}
+          <p><del>{previous.title}　{previous.text}</del></p>
+        {/each}
+      {/if}
       <label>検索用の件名<input required bind:value={title} /></label>
       {#each draft as step, i}
         <label>手順 {i + 1}<input required bind:value={step.title} /></label>

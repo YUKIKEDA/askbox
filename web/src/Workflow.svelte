@@ -33,6 +33,8 @@
   let draft = $state<Step[]>([]),
     editing = $state(0),
     instruction = $state(""),
+    detailed = $state(false),
+    reason = $state(""),
     note = $state(""),
     preview = $state(false);
   let now = $state(Date.now());
@@ -110,7 +112,13 @@
       <h2>回答待ちです。</h2>
     {/if}
     <p>
-      {#if pending}自動調査は開始から最長5分です。担当者の確認時間は別にかかります。{/if}
+      {#if pending}
+        {job.detailed ? "詳細調査は開始から最長20分です。" : "自動調査は開始から最長5分です。"}{#if
+          job.estimate
+        }
+          直近の通常調査は平均約{job.estimate}秒でした。
+        {/if}担当者の確認時間は別にかかります。
+      {/if}
       {response
         ? "回答の目安　" + response
         : "担当者の回答時刻は未定です。"}<br />このページを閉じても、同じブラウザの<a href="#mine">
@@ -189,7 +197,10 @@
         <details>
           <summary>追加調査を依頼</summary>
           <label>調査の手がかり<textarea bind:value={instruction}></textarea></label>
-          <button disabled={busy} onclick={() => change("retry", { body: instruction })}>
+          <label>
+            <input type="checkbox" bind:checked={detailed} />詳細調査（最長20分・追加検索は最大4回）
+          </label>
+          <button disabled={busy} onclick={() => change("retry", { body: instruction, detailed })}>
             再調査する
           </button>
         </details>
@@ -250,7 +261,17 @@
             <button onclick={() => (preview = !preview)}>
               {preview ? "編集に戻る" : "全体を確認"}
             </button>
-            <button disabled={busy} onclick={() => change("reject", { job: job.id })}>却下</button>
+            <label>
+              却下理由（任意）<select bind:value={reason}>
+                <option value="">未選択</option>
+                {#each ["根拠不足", "誤った手順", "対象違い", "公開不可", "その他"] as r}
+                  <option>{r}</option>
+                {/each}
+              </select>
+            </label>
+            <button disabled={busy} onclick={() => change("reject", { job: job.id, body: reason })}>
+              却下
+            </button>
             <button
               class="primary"
               disabled={busy || draft.some((s) => !s.title.trim() || !s.text.trim())}

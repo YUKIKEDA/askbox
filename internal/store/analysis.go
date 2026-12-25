@@ -172,7 +172,7 @@ func pageText(ctx context.Context, path string) string {
 		prefix := filepath.Join(dir, number)
 		cmd := exec.CommandContext(ctx, "pdftoppm", "-f", number, "-l", number, "-singlefile", "-scale-to", "1600", "-png", path, prefix)
 		cmd.Env = parserEnv()
-		if cmd.Run() != nil {
+		if runParser(cmd) != nil {
 			break
 		}
 		result := ocr(ctx, prefix+".png")

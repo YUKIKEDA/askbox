@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -157,4 +158,23 @@ func (s Source) folder(ctx context.Context, terms []string) Report {
 		report.Error = "共有資料の読み取りに失敗しました"
 	}
 	return report
+}
+
+var commitID = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
+
+func (s Source) Impact(ctx context.Context, old, current string, paths []string) string {
+	const unavailable = "根拠の版を比較できません"
+	if s.Directory == "" || !commitID.MatchString(old) || !commitID.MatchString(current) || len(paths) == 0 {
+		return unavailable
+	}
+	args := []string{"--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv", "--quiet", old, current, "--"}
+	err := s.gitCommand(ctx, append(args, paths...)...).Run()
+	if err == nil {
+		return "参照ファイルに変更なし。関連機能への影響を確認してください"
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return "根拠ファイルに変更があります"
+	}
+	return unavailable
 }

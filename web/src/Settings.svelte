@@ -27,10 +27,12 @@
     name: string;
     dept: string;
     public: string;
+    shareFiles?: boolean;
     reuse: boolean;
     level: number;
     rules?: string;
     restricted: boolean;
+    groups?: string;
   };
 </script>
 
@@ -104,12 +106,32 @@
         <option value="private">非公開のみ</option>
       </select>
     </label>
+    {#if draft.public === "choice"}
+      <label class="check">
+        <input
+          type="checkbox"
+          bind:checked={draft.shareFiles}
+        />公開質問で添付を個別に公開できるようにする（無効にすると過去の添付公開も解除）
+      </label>
+    {/if}
     <label class="check">
       <input
         type="checkbox"
         bind:checked={draft.restricted}
       />開発者の閲覧と対応を管理者が割り当てた質問に限定する
     </label>
+    {#if draft.restricted}
+      <label>
+        担当者と同じ質問を閲覧・対応できるグループ<textarea
+          bind:value={draft.groups}
+          placeholder="販売管理|開発者A|開発者B"
+        ></textarea>
+      </label>
+      <p>
+        1行1グループ。登録済みの開発者名を |
+        で区切ります。未割り当ての質問は管理者のみ確認できます。
+      </p>
+    {/if}
     <label>
       自動案内の範囲<select bind:value={draft.level}>
         <option value={0}>0　AIを停止・手動対応</option>
@@ -152,7 +174,8 @@
       </label>
       <small>
         質問本文と完全一致する語句 | 表示項目名 の順で、区切りの前後に空白を入れずに登録してください。段階4では末尾に
-        | と公開用の案内文も指定できます。更新や削除の指示は登録しないでください。
+        | と公開用の案内文も指定できます。更新や削除の指示は登録しないでください。<br />「?照会|表示期間|合計欄」のように先頭に半角の
+        ? を付けると、質問「照会」に対してAIが選んだ表示項目だけを定型文で案内します。
       </small>
     {/if}
     {#if draft.level >= 2}

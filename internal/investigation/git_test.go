@@ -38,8 +38,14 @@ func TestCommittedTree(t *testing.T) {
 	if len(r.History) == 0 || r.Error != "" || len(r.Hits) != 1 || r.Hits[0].Path != "sales.md" || r.Hits[0].Line != 2 || r.SHA == "" {
 		t.Fatalf("%+v", r)
 	}
+	old := r.SHA
 	r = src.Search(t.Context(), []string{"未公開の修正"})
 	if len(r.Hits) > 0 || r.Error != "" {
 		t.Fatal(r)
+	}
+	git("add", "--", "sales.md")
+	git("-c", "user.name=fixture", "-c", "user.email=test@example.invalid", "-c", "commit.gpgSign=false", "-c", "core.hooksPath=.no-hooks", "commit", "-qm", "next")
+	if impact := src.Impact(t.Context(), old, src.Reference(t.Context()), []string{"sales.md"}); impact != "根拠ファイルに変更があります" {
+		t.Fatal(impact)
 	}
 }

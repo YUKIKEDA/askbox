@@ -7,7 +7,7 @@ try {
   New-Item -ItemType Directory -Path (Join-Path $stage $folder) -Force | Out-Null
  }
  Copy-Item -LiteralPath $Binary -Destination (Join-Path $stage 'dist/askbox.exe')
- Copy-Item -LiteralPath 'scripts/service.ps1','scripts/local.ps1','scripts/update.ps1' -Destination (Join-Path $stage 'scripts')
+ Copy-Item -LiteralPath 'scripts/service.ps1','scripts/local.ps1','scripts/update.ps1','scripts/teams-flow.py','scripts/monitor.ps1' -Destination (Join-Path $stage 'scripts')
  Copy-Item -LiteralPath 'config.local.example.yaml','README.md' -Destination $stage
  Copy-Item -LiteralPath 'scripts/ocr.cjs','scripts/media.ps1','scripts/media' -Destination (Join-Path $stage 'scripts') -Recurse
  Copy-Item manual/docs/* -Destination (Join-Path $stage 'manual/docs')

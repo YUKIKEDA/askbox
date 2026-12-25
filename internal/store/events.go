@@ -86,8 +86,15 @@ func writeEvent(dir string, e Event) error {
 	return os.Rename(f.Name(), target)
 }
 func (d DB) Export(ctx context.Context, dir string) {
+	var nextCheck time.Time
 	delay := time.Second
 	for ctx.Err() == nil {
+		if time.Now().After(nextCheck) {
+			if _, err := d.Receive(dir); err != nil {
+				log.Print("notification receipts unavailable")
+			}
+			nextCheck = time.Now().Add(time.Minute)
+		}
 		ok, err := d.ExportOne(dir)
 		if err != nil {
 			log.Printf("notification output: %v", err)

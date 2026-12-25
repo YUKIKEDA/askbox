@@ -96,7 +96,8 @@ func snapshotTo(target string, write func(string) error) error {
 	}
 	return os.Rename(tmp, target)
 }
-func (d DB) Backup(target string) error {
+func (d DB) Backup(target string) error { return d.BackupWithConfig(target, nil) }
+func (d DB) BackupWithConfig(target string, sealed []byte) error {
 	return snapshotTo(target, func(tmp string) error {
 		if _, err := d.Exec("VACUUM INTO ?", filepath.Join(tmp, "askbox.db")); err != nil {
 			return err
@@ -117,6 +118,11 @@ func (d DB) Backup(target string) error {
 				return err
 			}
 			m.Files[file] = digest
+		}
+		if len(sealed) > 0 {
+			if err = os.WriteFile(filepath.Join(tmp, "settings.enc"), sealed, 0600); err != nil {
+				return err
+			}
 		}
 		data, _ := json.MarshalIndent(m, "", "  ")
 		return os.WriteFile(filepath.Join(tmp, "manifest.json"), data, 0600)

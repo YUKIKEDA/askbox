@@ -16,10 +16,11 @@ type DB struct {
 	Dir string
 }
 type File struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Size int64  `json:"size"`
-	Type string `json:"type"`
+	Shared bool   `json:"shared,omitempty"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Size   int64  `json:"size"`
+	Type   string `json:"type"`
 }
 type Question struct {
 	AnswerCount   int       `json:"answerCount"`
@@ -61,6 +62,8 @@ CREATE INDEX IF NOT EXISTS by_owner ON grants(owner);
 CREATE TABLE IF NOT EXISTS attachments(id TEXT PRIMARY KEY,question INTEGER NOT NULL REFERENCES questions ON DELETE CASCADE,name TEXT NOT NULL,size INTEGER NOT NULL,type TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS file_question ON attachments(question);
 CREATE TABLE IF NOT EXISTS answers(id INTEGER PRIMARY KEY,question INTEGER NOT NULL REFERENCES questions ON DELETE CASCADE,name TEXT NOT NULL,body TEXT NOT NULL,created TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS published_files(file TEXT PRIMARY KEY REFERENCES attachments ON DELETE CASCADE);
+CREATE VIEW IF NOT EXISTS public_files AS SELECT file FROM published_files JOIN attachments a ON a.id=file JOIN questions q ON q.id=a.question WHERE q.public=1 AND EXISTS(SELECT 1 FROM settings WHERE key='policy' AND json_extract(value,'$.shareFiles')=1 AND json_extract(value,'$.public')='choice');
 CREATE INDEX IF NOT EXISTS by_question ON answers(question);
 CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(content,tokenize='trigram');
 CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,kind TEXT NOT NULL,question INTEGER NOT NULL REFERENCES questions ON DELETE CASCADE,created TEXT NOT NULL,exported INTEGER NOT NULL DEFAULT 0);
@@ -117,6 +120,11 @@ func (d DB) Create(q Question, owner string) (int64, error) {
 			if _, err = tx.Exec("INSERT INTO attachments VALUES(?,?,?,?,?)", f.ID, id, f.Name, f.Size, f.Type); err != nil {
 				return err
 			}
+			if q.Public && f.Shared {
+				if _, err = tx.Exec("INSERT INTO published_files SELECT ? FROM settings WHERE key='policy' AND json_extract(value,'$.shareFiles')=1 AND json_extract(value,'$.public')='choice'", f.ID); err != nil {
+					return err
+				}
+			}
 		}
 		if _, err = tx.Exec("INSERT INTO grants VALUES(?,?)", id, Hash(owner)); err != nil {
 			return err
@@ -138,7 +146,7 @@ func (d DB) ReadQuestions(owner string, dev bool, term string, id int64, overvie
 	cond := ""
 	args := []any{overview, dev, dev, dev, Hash(owner), dev, id, id}
 	if assigned != "" {
-		cond = " AND q.id IN (SELECT question FROM assignments WHERE developer=?)"
+		cond = " AND q.id IN (SELECT question FROM scoped WHERE developer=?)"
 		args = append(args, assigned)
 	}
 	if term != "" {
@@ -190,9 +198,9 @@ func (d DB) ReadQuestions(owner string, dev bool, term string, id int64, overvie
 			if e := d.QueryRow("SELECT request FROM clarifications WHERE question=? AND reply IS NULL", list[i].ID).Scan(&list[i].Clarification); e != nil && !errors.Is(e, sql.ErrNoRows) {
 				return nil, e
 			}
-			if err = d.files(&list[i]); err != nil {
-				return nil, err
-			}
+		}
+		if err = d.readFiles(&list[i], dev || list[i].Mine); err != nil {
+			return nil, err
 		}
 		if err = d.answers(&list[i]); err != nil {
 			return nil, err
@@ -201,14 +209,17 @@ func (d DB) ReadQuestions(owner string, dev bool, term string, id int64, overvie
 	return list, nil
 }
 func (d DB) files(q *Question) error {
-	rows, err := d.Query("SELECT id,name,size,type FROM attachments WHERE question=? ORDER BY rowid", q.ID)
+	return d.readFiles(q, true)
+}
+func (d DB) readFiles(q *Question, all bool) error {
+	rows, err := d.Query("SELECT id,name,size,type,id IN(SELECT file FROM public_files) FROM attachments WHERE question=? AND (? OR id IN(SELECT file FROM public_files)) ORDER BY rowid", q.ID, all)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var f File
-		if err := rows.Scan(&f.ID, &f.Name, &f.Size, &f.Type); err != nil {
+		if err := rows.Scan(&f.ID, &f.Name, &f.Size, &f.Type, &f.Shared); err != nil {
 			return err
 		}
 		q.Files = append(q.Files, f)

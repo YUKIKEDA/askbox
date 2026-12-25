@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"github.com/YUKIKEDA/askbox/internal/store"
 	"net/http"
 	"time"
 )
@@ -10,16 +11,23 @@ func (a *api) Review(ctx context.Context) {
 	for ctx.Err() == nil {
 		h, cancel := context.WithTimeout(ctx, time.Minute)
 		versions := map[string]string{}
-		for i, s := range a.sources {
+		refs, _ := a.db.References()
+		reasons := map[store.EvidenceKey]string{}
+		for i, s := range a.sourceList() {
 			if a.enabled(i) {
 				versions[s.Name] = s.Reference(h)
+				for k, paths := range refs {
+					if k.Name == s.Name && k.SHA != versions[s.Name] && h.Err() == nil {
+						reasons[k] = s.Impact(h, k.SHA, versions[s.Name], paths)
+					}
+				}
 			}
 		}
 		cancel()
 		if ctx.Err() != nil {
 			return
 		}
-		if changed, err := a.db.ReviewVersions(versions); err == nil && changed {
+		if changed, err := a.db.ReviewImpact(versions, reasons); err == nil && changed {
 			a.broadcast()
 		}
 		select {

@@ -16,6 +16,10 @@ func (a *api) notifications(w http.ResponseWriter, r *http.Request) {
 		if !read(w, r, &body) {
 			return
 		}
+		if !a.allowed(a.user(r), body.ID) {
+			http.NotFound(w, r)
+			return
+		}
 		err = a.db.Seen(owner, a.user(r), body.ID, body.Events)
 	} else {
 		if r.TLS == nil && !local(r) {

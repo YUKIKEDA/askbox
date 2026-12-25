@@ -24,17 +24,20 @@ import (
 )
 
 type config struct {
-	Scanner       string                 `yaml:"scanner"`
-	Workers       int                    `yaml:"workers"`
-	Channels      store.Channels         `yaml:"channels"`
-	AI            investigation.AI       `yaml:"ai"`
-	Sources       []investigation.Source `yaml:"sources"`
-	AllowLANHTTP  bool                   `yaml:"allow_lan_http"`
-	Listen        string                 `yaml:"listen"`
-	Data          string                 `yaml:"data"`
-	Notifications string                 `yaml:"notifications"`
-	Cert          string                 `yaml:"cert"`
-	Key           string                 `yaml:"key"`
+	WindowsAliases   map[string]string      `yaml:"windows_aliases"`
+	Backup           store.Schedule         `yaml:"backup"`
+	RepositoryOwners []string               `yaml:"repository_owners"`
+	Scanner          string                 `yaml:"scanner"`
+	Workers          int                    `yaml:"workers"`
+	Channels         store.Channels         `yaml:"channels"`
+	AI               investigation.AI       `yaml:"ai"`
+	Sources          []investigation.Source `yaml:"sources"`
+	AllowLANHTTP     bool                   `yaml:"allow_lan_http"`
+	Listen           string                 `yaml:"listen"`
+	Data             string                 `yaml:"data"`
+	Notifications    string                 `yaml:"notifications"`
+	Cert             string                 `yaml:"cert"`
+	Key              string                 `yaml:"key"`
 }
 
 func settings(path string) (config, error) {
@@ -70,6 +73,25 @@ func settings(path string) (config, error) {
 		}
 		c.AllowLANHTTP = value
 	}
+	if len(c.WindowsAliases) > 0 && (c.Cert == "" || len(os.Getenv("ASKBOX_PROXY_SECRET")) < 32) {
+		return c, errors.New("windows_aliases requires TLS and ASKBOX_PROXY_SECRET of at least 32 bytes")
+	}
+	if len(c.Backup.Keys) > 0 && !c.Backup.IncludeConfig {
+		return c, errors.New("backup.environment requires include_config")
+	}
+	if c.Backup.IncludeConfig {
+		raw, e := os.ReadFile(path)
+		if e != nil {
+			return c, e
+		}
+		c.Backup.Sealed, e = store.SealConfig(raw, c.Backup.Keys)
+		if e != nil {
+			return c, e
+		}
+	}
+	if !c.Backup.Valid() {
+		return c, errors.New("invalid backup schedule")
+	}
 	if c.Workers == 0 {
 		c.Workers = 2
 	}
@@ -101,7 +123,18 @@ func main() {
 	backup := flag.String("backup", "", "save snapshot in a new directory")
 	restore := flag.String("restore", "", "restore a snapshot into a new data directory")
 	history := flag.String("deletions-from", "", "use deletion records from the latest data directory during restore")
+	recoverFile := flag.String("recover-config", "", "path to settings.enc")
+	recoverDir := flag.String("recover-to", "", "new private directory for config recovery")
 	flag.Parse()
+	if *recoverFile != "" || *recoverDir != "" {
+		if *recoverDir == "" || *recoverFile == "" {
+			log.Fatal("provide -recover-config and -recover-to")
+		}
+		if err := store.RecoverConfig(*recoverFile, *recoverDir); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if *history != "" && *restore == "" {
 		log.Fatal("-deletions-from requires -restore")
 	}
@@ -138,7 +171,7 @@ func main() {
 		if e != nil {
 			log.Fatal(e)
 		}
-		err = db.Backup(*backup)
+		err = db.BackupWithConfig(*backup, c.Backup.Sealed)
 		_ = db.Close()
 		if err != nil {
 			log.Fatal(err)
@@ -178,6 +211,12 @@ func serve(ctx context.Context, c config) error {
 	c.Channels.Webhook = os.Getenv("ASKBOX_WEBHOOK")
 	handler.Channels = c.Channels
 	handler.Scanner = c.Scanner
+	handler.WindowsAliases = c.WindowsAliases
+	handler.ProxySecret = os.Getenv("ASKBOX_PROXY_SECRET")
+	if c.AI.AllowQuestion && c.AI.Provider != "" && c.AI.Provider != "off" {
+		handler.Knowledge = c.AI.Knowledge
+	}
+	handler.RepositoryOwners = c.RepositoryOwners
 	server := http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Minute, IdleTimeout: time.Minute, BaseContext: func(net.Listener) context.Context { return worker }}
 	var jobs sync.WaitGroup
 	if err = handler.StartSources(worker); err != nil {
@@ -188,6 +227,7 @@ func serve(ctx context.Context, c config) error {
 	defer handler.WaitSources()
 	jobs.Go(func() { handler.Review(worker) })
 	jobs.Go(func() { db.Clean(worker) })
+	jobs.Go(func() { db.ScheduleBackups(worker, c.Backup) })
 	jobs.Go(func() { db.Maintain(worker) })
 	jobs.Go(func() { db.Dispatch(worker, c.Channels) })
 	for range c.Workers {
@@ -219,7 +259,8 @@ func serve(ctx context.Context, c config) error {
 	case err = <-result:
 		return err
 	case <-ctx.Done():
-		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		// Allow idle TLS handshakes to age past net/http’s five-second StateNew threshold.
+		shutdown, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 		defer cancel()
 		return server.Shutdown(shutdown)
 	}

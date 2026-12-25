@@ -18,6 +18,8 @@ export type Report = {
   error?: string;
 };
 export type Job = {
+  detailed?: boolean;
+  estimate?: number;
   id: number;
   created: string;
   stage: string;

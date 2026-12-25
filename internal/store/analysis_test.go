@@ -18,7 +18,7 @@ func TestOffice(t *testing.T) {
 	}{
 		{"xlsx", map[string]string{"xl/workbook.xml": `<sheets><sheet name="請求"/></sheets>`, "xl/sharedStrings.xml": `<sst><si><t>単価</t></si></sst>`, "xl/worksheets/sheet1.xml": `<row><c r="A1" t="s"><v>0</v></c><c r="B1" t="e"><f>1/0</f><v>#DIV/0!</v></c></row>`}, "B1 =1/0 → エラー #DIV/0!"},
 		{"docx", map[string]string{"word/document.xml": `<p><t>見出し</t></p>`}, "見出し"},
-		{"pptx", map[string]string{"ppt/slides/slide2.xml": `<a><t>発表</t></a>`}, "発表"},
+		{"pptx", map[string]string{"ppt/slides/slide2.xml": `<a><sp><cNvPr id="2" name="開始"/><t>発表</t></sp><cxnSp><stCxn id="2"/><endCxn id="3"/></cxnSp></a>`}, "接続 2 → 3"},
 	} {
 		path := filepath.Join(root, test.ext)
 		f, e := os.Create(path)

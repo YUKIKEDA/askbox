@@ -9,6 +9,8 @@ import (
 )
 
 const knowledgeSchema = reviewSchema + `
+CREATE TABLE IF NOT EXISTS membership(team TEXT,member TEXT REFERENCES users(name) ON DELETE CASCADE,PRIMARY KEY(team,member));
+CREATE VIEW IF NOT EXISTS scoped AS SELECT question,developer FROM assignments UNION SELECT a.question,b.member FROM assignments a JOIN membership m ON a.developer=m.member JOIN membership b ON m.team=b.team;
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS guide_history(id INTEGER PRIMARY KEY,guide INTEGER REFERENCES guides ON DELETE CASCADE,flow TEXT,title TEXT,updated TEXT);
 CREATE TABLE IF NOT EXISTS retired(guide INTEGER PRIMARY KEY REFERENCES guides ON DELETE CASCADE);
@@ -16,6 +18,8 @@ CREATE TABLE IF NOT EXISTS read_receipts(who BLOB NOT NULL,question INTEGER REFE
 `
 
 type Settings struct {
+	ShareFiles   bool          `json:"shareFiles"`
+	Groups       string        `json:"groups,omitempty"`
 	Limits       []SystemLimit `json:"limits,omitempty"`
 	Response     string        `json:"response"`
 	Muted        []string      `json:"muted"`
@@ -40,6 +44,10 @@ func (d DB) Settings() (Settings, error) {
 	if err == nil {
 		err = json.Unmarshal([]byte(raw), &s)
 	}
+	if err != nil {
+		return s, err
+	}
+	err = d.QueryRow("SELECT coalesce(group_concat(line,char(10)),'') FROM (SELECT team||'|'||group_concat(member,'|' ORDER BY member) line FROM membership GROUP BY team ORDER BY team)").Scan(&s.Groups)
 	return s, err
 }
 func (d DB) SaveSettings(s Settings, actor string) error {
@@ -65,8 +73,31 @@ func (d DB) SaveSettings(s Settings, actor string) error {
 	if s.Public != "choice" && s.Public != "private" {
 		return ErrConflict
 	}
+	groups := strings.TrimSpace(s.Groups)
+	s.Groups = ""
 	raw, _ := json.Marshal(s)
 	return d.transaction(func(tx *sql.Tx) error {
+		if !s.ShareFiles || s.Public == "private" {
+			if _, e := tx.Exec("DELETE FROM published_files"); e != nil {
+				return e
+			}
+		}
+		if _, e := tx.Exec("DELETE FROM membership"); e != nil {
+			return e
+		}
+		if groups != "" {
+			for _, line := range strings.Split(groups, "\n") {
+				fields := strings.Split(strings.TrimSpace(line), "|")
+				if len(fields) < 2 || fields[0] == "" {
+					return ErrConflict
+				}
+				for _, member := range fields[1:] {
+					if _, e := tx.Exec("INSERT INTO membership VALUES(?,?)", fields[0], strings.TrimSpace(member)); e != nil {
+						return ErrConflict
+					}
+				}
+			}
+		}
 		if _, err := tx.Exec("INSERT OR REPLACE INTO settings VALUES('policy',?)", string(raw)); err != nil {
 			return err
 		}
