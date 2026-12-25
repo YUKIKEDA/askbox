@@ -1,0 +1,27 @@
+listen: "127.0.0.1:8080"
+data: ".local/data"
+# Create this directory before starting. No cloud integration is required.
+notifications: ".local/events"
+# sources:
+#   - name: Example
+#     directory: "C:/path/to/trusted-local-repository"
+#     revision: "HEAD"
+#     optional: true  # an administrator enables it in the UI
+#   - name: Demo
+#     repository: "example/demo"
+#     optional: true
+#     code_minutes: 15
+#     metadata_minutes: 30
+#     allow_issue: false
+workers: 2
+# scanner: "C:/path/to/approved-scanner.exe"
+ai:
+  provider: "off"
+  allow_question: false
+  allow_code: false
+  allow_extracts: false
+  report_usage: false
+  max_tokens: 4096
+channels:
+  push_hosts: []
+  push_contact: ""

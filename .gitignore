@@ -1,0 +1,12 @@
+/manual/node_modules/
+/manual/.docusaurus/
+/manual/build/
+/web/node_modules/
+/web/dist/
+/dist/
+/.local/
+/config.yaml
+*.db
+*.db-shm
+*.db-wal
+*.exe

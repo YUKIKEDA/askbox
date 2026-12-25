@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event": {
+      "type": "string",
+      "enum": [
+        "question.created",
+        "question.resolved",
+        "question.reopened",
+        "question.handoff", "investigation.review", "investigation.failed", "question.supplement"
+      ]
+    },
+    "question_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_id",
+    "event",
+    "question_id",
+    "created_at"
+  ]
+}

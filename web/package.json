@@ -1,0 +1,30 @@
+{
+  "name": "askbox-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "lint": "oxlint --deny-warnings src",
+    "format": "oxfmt --write src",
+    "format:check": "oxfmt --check src"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "latest",
+    "@testing-library/svelte": "^5.4.2",
+    "jsdom": "^31.3.0",
+    "oxfmt": "latest",
+    "oxlint": "latest",
+    "playwright": "latest",
+    "svelte": "^5.63.0",
+    "svelte-check": "latest",
+    "typescript": "^5.9.3",
+    "vite": "latest",
+    "vitest": "latest"
+  },
+  "dependencies": {
+    "dompurify": "latest",
+    "marked": "latest"
+  }
+}

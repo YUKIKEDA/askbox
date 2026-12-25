@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "@ffmpeg-installer/win32-x64": "^4.1.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/jpn": "^1.0.0",
+    "tesseract.js": "^7.0.0"
+  }
+}

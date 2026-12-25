@@ -1,0 +1,1 @@
+{"name":"askbox-manual","private":true,"scripts":{"build":"docusaurus build"},"dependencies":{"@docusaurus/core":"3","@docusaurus/preset-classic":"3","react":"^19.0.0","react-dom":"^19.0.0","@mdx-js/react":"^3.0.0"}}
